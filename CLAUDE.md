@@ -113,10 +113,10 @@ formulaire à lignes multiples, `dashboard.js` / `rapports.js` les calculs (`sta
 - **Super admin** (`Elikya.superAdmin`, permission `admin`, un seul compte) : entrée cachée `#admin`
   (Ctrl+Maj+A ; module `admin.js` avec `hidden:true` + `superAdmin:true`), saisie réactivée.
   Page « Mise en route » `#demarrage` (`demarrage.js`) : taux FC, soldes opérateurs, catalogue/stock, véhicules, comptes.
-- **Nouveau départ** : si `parametres.donnees_version` change (posé par `db/nettoyage_prod.sql`), l’app (`DataService._nouveauDepart`)
-  et le site (`data.js nouveauDepart`) vident copie locale + file d’attente au début de la synchro.
   Comptes créés via l'Edge Function `admin-comptes` — **jamais** la clé service_role dans le site.
   La protection réelle = RLS (`db/superadmin.sql`) + contrôle dans la fonction. Voir `docs/super-admin.md`.
+- **Nouveau départ** : si `parametres.donnees_version` change (posé par `db/nettoyage_prod.sql`), l’app (`DataService._nouveauDepart`)
+  et le site (`data.js nouveauDepart`) vident copie locale + file d’attente au début de la synchro.
 - **Données : toujours via `Elikya.data`** (select/insert/update), jamais `Elikya.db.from(...)` dans un module — sinon pas de mode hors ligne. Nouvelle table → l'ajouter dans `TABLES` de `web/js/data.js` et incrémenter `DB_VERSION`.
 
 ## Sécurité (important)
