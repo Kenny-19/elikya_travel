@@ -47,7 +47,7 @@ Elikya.registerModule({
       '<div class="phead"><div><div class="eyebrow">Système · Super admin</div><h1 class="pf">Administration</h1>'+
         '<p>Comptes des agents et droits des rôles. Visible uniquement par le super administrateur.</p></div>'+
         '<div class="toolbar" style="margin:0"><div class="seg" id="seg"><button data-v="comptes">Comptes</button><button data-v="roles">Rôles</button></div>'+
-        '<button class="btn" id="refreshBtn">↻</button><button class="btn primary" id="newBtn" style="width:auto">＋ Nouveau compte</button></div></div>'+
+        '<a class="btn" href="#demarrage">Mise en route</a><button class="btn" id="refreshBtn">↻</button><button class="btn primary" id="newBtn" style="width:auto">＋ Nouveau compte</button></div></div>'+
       '<div class="card hidden" id="resultCard" style="margin-bottom:16px;border-color:var(--ok)"></div>'+
       '<div class="card hidden" id="fCard" style="margin-bottom:16px"><h3>Nouveau compte agent</h3>'+
         '<form id="fForm" autocomplete="off"><div class="formgrid">'+

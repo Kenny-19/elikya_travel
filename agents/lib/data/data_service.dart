@@ -213,6 +213,7 @@ class DataService {
     if (_syncing) return;
     _syncing = true;
     try {
+      await _nouveauDepart();
       for (final it in await local.pending()) {
         final key = keyOf(it.tbl);
         final payload = jsonDecode(it.payload) as JsonRow;
@@ -235,6 +236,26 @@ class DataService {
     } finally {
       _syncing = false;
       await refreshCounts();
+    }
+  }
+
+  /// Si la base a été remise à zéro (db/nettoyage_prod.sql écrit parametres.donnees_version),
+  /// le poste vide sa copie locale ET sa file d'attente : pas de vieilles données hors ligne,
+  /// et aucune saisie de test n'est renvoyée dans la base propre.
+  Future<void> _nouveauDepart() async {
+    if (!online) return;
+    try {
+      final rows = await remote.select('parametres', const Query(eq: {'cle': 'donnees_version'}));
+      final distant = rows.firstOrNull?['valeur'];
+      if (distant == null) return; // jamais remise à zéro
+      final ici = (await local.rowOf('parametres', 'donnees_version'))?['valeur'];
+      if ('$ici' == '$distant') return;
+      await local.viderTout();
+      await _cache('parametres', rows); // mémorise la version vue
+    } on RemoteNetworkError {
+      goOffline();
+    } on RemoteError catch (e) {
+      debugPrint('Nouveau départ : vérification impossible (${e.message})');
     }
   }
 

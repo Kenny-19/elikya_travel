@@ -1,0 +1,38 @@
+# Mise en production — dans l'ordre
+
+À faire une seule fois, le jour où Elikya Group commence à utiliser le logiciel pour de vrai.
+
+## 1. Les postes des agents en 1.6.1 (au moins)
+La 1.6.1 sait vider sa copie locale après la remise à zéro de la base (étape 2).
+- Postes déjà en 1.6.0 : le bandeau orange propose la mise à jour → « Mettre à jour maintenant ».
+- Postes plus anciens ou neufs : installer `dist/Elikya-Agents-Setup-<version>.exe` (app fermée).
+  Windows peut afficher « Windows a protégé votre ordinateur » (installeur non signé) :
+  « Informations complémentaires » → « Exécuter quand même ».
+
+## 2. Vider les données de test — `db/nettoyage_prod.sql`
+Supabase → SQL Editor → coller tout le fichier → Run. **Irréversible.**
+Efface dossiers, paiements, caisses, mobile money, commandes, locations, clients, produits, véhicules ;
+garde les rôles, les devises, les comptes opérateurs (solde 0), les paramètres et les fiches employés
+reliées à un compte de connexion. Le tableau affiché à la fin doit montrer 0 partout sauf les lignes « gardé ».
+Les postes et le site vident leur copie locale tout seuls à la connexion suivante.
+
+## 3. Mise en route (site, super admin)
+Se connecter sur https://elikya0travel.netlify.app avec le compte super admin → Ctrl+Maj+A →
+**Mise en route** (ou `…/#demarrage`) :
+1. taux du franc congolais ;
+2. soldes réels Airtel / Orange / M-Pesa (recopiés des téléphones) ;
+3. catalogue et stock réel ;
+4. véhicules de location ;
+5. comptes des agents (Administration → Nouveau compte), un par personne, avec le bon rôle.
+
+## 4. Sécurité Supabase (à vérifier une fois)
+- Authentication → Sign In / Providers → **désactiver « Allow new users to sign up »**
+  (les comptes ne se créent que par l'Administration).
+- Plan gratuit : le projet se met en pause après 7 jours **sans aucune activité** ; une utilisation
+  quotidienne suffit à l'éviter. Pas de sauvegarde automatique téléchargeable sur ce plan :
+  le plan Pro (≈ 25 $/mois) ajoute des sauvegardes quotidiennes.
+
+## 5. Le premier jour
+- Imprimer `docs/Guide-agents-Elikya.pdf` (une page) pour chaque poste, et compléter « Besoin d'aide ».
+- Chaque agent : se connecter, **ouvrir sa caisse** avec l'argent réellement présent.
+- La direction suit tout sur la page « Aujourd'hui » du site.

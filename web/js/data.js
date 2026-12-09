@@ -274,6 +274,7 @@
     if(state.syncing || !E.db || !(await ready)) return;
     state.syncing = true;
     try{
+      await nouveauDepart();
       var items = (await getAll('outbox')).sort(function(a,b){ return a.seq - b.seq; });
       for(var i=0; i<items.length; i++){
         var it = items[i], k = keyOf(it.table);
@@ -294,6 +295,21 @@
       state.syncing = false;
       await refreshCounts();
     }
+  }
+
+  // « Nouveau départ » : si la base a été remise à zéro (db/nettoyage_prod.sql écrit
+  // parametres.donnees_version), on oublie la copie locale ET la file d'attente de ce navigateur.
+  async function nouveauDepart(){
+    var r = await run(E.db.from('parametres').select('valeur').eq('cle', 'donnees_version'));
+    if(r.net){ goOffline(); return; }
+    var distant = r.data && r.data[0] && r.data[0].valeur;
+    if(!distant) return;
+    var ici = null;
+    try{ ici = localStorage.getItem('elikya-donnees-version'); }catch(e){}
+    if(ici === String(distant)) return;
+    var stores = Object.keys(TABLES).concat(['outbox', 'failed']);
+    for(var i=0; i<stores.length; i++) await tx(stores[i], 'readwrite', function(st){ st.clear(); }).catch(function(){});
+    try{ localStorage.setItem('elikya-donnees-version', String(distant)); }catch(e){}
   }
 
   // copie locale des données récentes, pour être prêt en cas de coupure

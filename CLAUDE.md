@@ -38,6 +38,7 @@ db/superadmin.sql       # super admin : rôle + RLS users/roles réservée (cf. 
 db/location.sql         # location de véhicules : tables vehicules + locations, anti-chevauchement, droit « location »
 db/momo_soldes.sql      # mobile money : le solde des opérateurs suit les opérations réussies (déclencheur)
 db/stock_auto.sql       # fourniture : le stock baisse tout seul quand une commande passe « livrée » (déclencheur)
+db/nettoyage_prod.sql   # MISE EN PROD : vide les données de test + signal « nouveau départ » (parametres.donnees_version) — cf. docs/mise-en-production.md
 db/voyage.sql           # voyage complété : dates, détails par service, étapes visa, encaissements (paiements)
 supabase/functions/admin-comptes/ # Edge Function : création / gestion des comptes (super admin seul)
 scripts/build-site.js   # prépare dist/site pour l'hébergeur (vérifie la clé anon, CSP) — cf. docs/mise-en-ligne.md
@@ -58,7 +59,7 @@ web/js/charts.js        # graphique SVG colonnes empilées (légende, info-bulle
 web/vendor/supabase.js  # copie locale de supabase-js (hors ligne)
 web/js/app.js           # boot : auth, sidebar, routage des modules
 web/js/modules/*.js     # un fichier par module : aujourdhui (accueil = vue globale du jour), dashboard, rapports, voyage, location, caisse, momo, fourniture, clients, admin
-docs/                   # architecture.md, roadmap.md
+docs/                   # architecture.md, roadmap.md, mise-en-production.md, Guide-agents-Elikya.pdf (source guide-agents.html)
 ```
 
 ## Comment lancer (dev)
@@ -111,6 +112,9 @@ formulaire à lignes multiples, `dashboard.js` / `rapports.js` les calculs (`sta
 - **Site = lecture seule** (`Elikya.readOnly`) : tout bouton / formulaire de saisie d'un module du site porte `data-ecriture` (masqué).
 - **Super admin** (`Elikya.superAdmin`, permission `admin`, un seul compte) : entrée cachée `#admin`
   (Ctrl+Maj+A ; module `admin.js` avec `hidden:true` + `superAdmin:true`), saisie réactivée.
+  Page « Mise en route » `#demarrage` (`demarrage.js`) : taux FC, soldes opérateurs, catalogue/stock, véhicules, comptes.
+- **Nouveau départ** : si `parametres.donnees_version` change (posé par `db/nettoyage_prod.sql`), l’app (`DataService._nouveauDepart`)
+  et le site (`data.js nouveauDepart`) vident copie locale + file d’attente au début de la synchro.
   Comptes créés via l'Edge Function `admin-comptes` — **jamais** la clé service_role dans le site.
   La protection réelle = RLS (`db/superadmin.sql`) + contrôle dans la fonction. Voir `docs/super-admin.md`.
 - **Données : toujours via `Elikya.data`** (select/insert/update), jamais `Elikya.db.from(...)` dans un module — sinon pas de mode hors ligne. Nouvelle table → l'ajouter dans `TABLES` de `web/js/data.js` et incrémenter `DB_VERSION`.

@@ -117,4 +117,31 @@ void main() {
     final p = await data.cachedProfile('auth1');
     expect(p!['permissions'], {'momo': true});
   });
+  test('nouveau départ : base remise à zéro → copie locale et saisies de test oubliées', () async {
+    await data.warmup(); // copie locale remplie (mouvement « Seed »…)
+    remote.net = false;
+    await data.insert('clients', {'nom': 'Client de test', 'type': 'particulier'}); // en attente sur le poste
+    expect(data.status.value.pending, 1);
+
+    // la direction lance db/nettoyage_prod.sql
+    remote.server['mouvements_caisse']!.clear();
+    remote.server['parametres'] = [
+      {'cle': 'donnees_version', 'valeur': '20261209100000'},
+    ];
+    remote.net = true;
+    await data.probe(); // retour du réseau → synchro
+    expect(data.status.value.pending, 0);
+    expect(remote.server['clients']!.where((c) => c['nom'] == 'Client de test'), isEmpty, reason: 'pas renvoyé');
+
+    remote.net = false;
+    final r = await data.select('mouvements_caisse', mvts);
+    expect(r.offline, isTrue);
+    expect(r.data, isEmpty, reason: 'plus de vieilles données hors ligne');
+
+    // une saisie faite APRÈS le nouveau départ n'est plus jamais effacée
+    await data.insert('clients', {'nom': 'Vrai client', 'type': 'particulier'});
+    remote.net = true;
+    await data.sync();
+    expect(remote.server['clients']!.where((c) => c['nom'] == 'Vrai client'), hasLength(1));
+  });
 }

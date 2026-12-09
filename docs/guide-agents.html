@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Elikya Agents — guide de l'agent</title>
+<!-- Source du PDF docs/Guide-agents-Elikya.pdf (une page A4 à imprimer). Régénérer après modification :
+     msedge --headless --print-to-pdf=docs/Guide-agents-Elikya.pdf docs/guide-agents.html -->
+<style>
+  @font-face{font-family:Jakarta;src:url(../agents/assets/fonts/PlusJakartaSans-Regular.ttf);font-weight:400}
+  @font-face{font-family:Jakarta;src:url(../agents/assets/fonts/PlusJakartaSans-Bold.ttf);font-weight:700}
+  @font-face{font-family:Jakarta;src:url(../agents/assets/fonts/PlusJakartaSans-ExtraBold.ttf);font-weight:800}
+  @page{size:A4;margin:11mm 12mm}
+  *{box-sizing:border-box}
+  body{font-family:Jakarta,'Segoe UI',sans-serif;color:#0b1f3a;margin:0;font-size:10.6pt;line-height:1.38;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #f2882a;padding-bottom:7px;margin-bottom:9px}
+  header img{height:34px}
+  header h1{font-size:17pt;margin:0;font-weight:800}
+  header p{margin:1px 0 0;color:#5b6b82;font-size:9.5pt}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px}
+  .bloc{border:1px solid #dde3ec;border-radius:9px;padding:8px 11px;break-inside:avoid}
+  .bloc.large{grid-column:1 / -1}
+  h2{font-size:11.2pt;margin:0 0 4px;font-weight:800;display:flex;align-items:center;gap:7px}
+  h2 .n{width:20px;height:20px;border-radius:50%;background:#0b1f3a;color:#fff;display:inline-grid;place-items:center;font-size:9pt;flex:none}
+  h2 .q{color:#b45a0c;font-size:8.5pt;font-weight:700;margin-left:auto;text-transform:uppercase;letter-spacing:.06em}
+  ol,ul{margin:0;padding-left:17px}
+  li{margin:1.5px 0}
+  .b{display:inline-block;background:#f2882a;color:#0b1f3a;font-weight:800;border-radius:5px;padding:0 6px;font-size:9.4pt;white-space:nowrap}
+  .v{display:inline-block;background:#1f7a4d;color:#fff;font-weight:800;border-radius:5px;padding:0 6px;font-size:9.4pt;white-space:nowrap}
+  .r{display:inline-block;background:#c0392b;color:#fff;font-weight:800;border-radius:5px;padding:0 6px;font-size:9.4pt;white-space:nowrap}
+  .g{display:inline-block;border:1px solid #9aa7ba;font-weight:700;border-radius:5px;padding:0 6px;font-size:9.4pt;white-space:nowrap}
+  .note{color:#5b6b82;font-size:9.3pt}
+  .astuce{background:#eef2f7;border-radius:9px;padding:7px 11px}
+  .astuce b{color:#b45a0c}
+  footer{margin-top:8px;display:flex;justify-content:space-between;gap:16px;font-size:9pt;color:#5b6b82;border-top:1px solid #dde3ec;padding-top:6px}
+  footer b{color:#0b1f3a}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Elikya Agents — mes gestes du quotidien</h1><p>À garder près de l’ordinateur. Chaque bouton est écrit en clair : lisez-le avant de cliquer.</p></div>
+  <img src="../web/assets/brand/elikya-logo.svg" alt="Elikya Group">
+</header>
+
+<div class="grid">
+  <div class="bloc">
+    <h2><span class="n">1</span>Démarrer<span class="q">le matin</span></h2>
+    <ol>
+      <li>Double-cliquez sur l’icône <b>Elikya Agents</b> du bureau.</li>
+      <li>Tapez votre <b>e-mail</b> et votre <b>mot de passe</b>, puis <span class="b">Se connecter</span>.</li>
+      <li>L’écran <b>Accueil</b> s’ouvre : de gros boutons pour chaque geste, et la liste <b>« À faire aujourd’hui »</b>. Cliquez sur une ligne pour vous en occuper.</li>
+    </ol>
+  </div>
+
+  <div class="bloc">
+    <h2><span class="n">2</span>Ouvrir ma caisse<span class="q">le matin</span></h2>
+    <ol>
+      <li>Menu <b>Caisse</b>.</li>
+      <li>Comptez l’argent de la caisse, tapez le montant dans <b>« Argent dans la caisse »</b>.</li>
+      <li>Cliquez <span class="b">Ouvrir ma caisse</span>.</li>
+    </ol>
+  </div>
+
+  <div class="bloc">
+    <h2><span class="n">3</span>Argent qui entre ou qui sort</h2>
+    <ul>
+      <li>De l’argent reçu : <span class="v">Argent reçu</span> → choisissez d’où il vient (Visa, Billet d’avion…) → le montant → <span class="b">Enregistrer</span>.</li>
+      <li>De l’argent dépensé : <span class="r">Argent sorti</span> → pour quoi (Carburant, Transport…) → le montant → <span class="b">Enregistrer</span>.</li>
+    </ul>
+  </div>
+
+  <div class="bloc">
+    <h2><span class="n">4</span>Voyage : billet, visa, hôtel</h2>
+    <ul>
+      <li>Nouveau client qui réserve : <span class="b">Nouveau billet, visa ou hôtel</span> (Accueil) et suivez les étapes 1, 2, 3.</li>
+      <li>Un client paie : <span class="b">Un client paie son voyage</span> → <span class="b">Encaisser</span>. Laissez cochée <b>« Ajouter aussi à ma caisse du jour »</b> s’il paie en espèces dans votre caisse.</li>
+      <li>Visa : cliquez <span class="g">Passer à : …</span> à chaque étape.</li>
+    </ul>
+  </div>
+
+  <div class="bloc">
+    <h2><span class="n">5</span>Mobile money</h2>
+    <ol>
+      <li>Choisissez <span class="b">Dépôt</span>, <span class="b">Retrait</span> ou <span class="b">Transfert</span>.</li>
+      <li>L’opérateur (Airtel, Orange, M-Pesa), le montant, le téléphone du client, puis <span class="b">Enregistrer</span></li>
+      <li>Réseau lent ? Désactivez «&nbsp;L’opération a réussi&nbsp;» ; plus tard, cliquez <span class="v">C’est passé</span> ou <span class="g">Ça n’a pas marché</span>.</li>
+    </ol>
+    <p class="note">Le solde de chaque opérateur se met à jour tout seul.</p>
+  </div>
+
+  <div class="bloc">
+    <h2><span class="n">6</span>Fourniture et location</h2>
+    <ul>
+      <li>Commande : <span class="b">Nouvelle commande</span> → le client → les produits (boutons − / +) → <span class="b">Enregistrer</span>. À la livraison : <span class="v">C’est livré</span> (le stock baisse tout seul).</li>
+      <li>Location : <span class="b">Louer un véhicule</span>. Le client part : <span class="b">Remettre les clés</span>. Il revient : <span class="b">Véhicule rendu</span>.</li>
+    </ul>
+  </div>
+
+  <div class="bloc large">
+    <h2><span class="n">7</span>Fermer ma caisse<span class="q">le soir, avant de partir</span></h2>
+    <p style="margin:0">Menu <b>Caisse</b> → <span class="g">Fermer ma caisse (fin de journée)</span> → comptez <b>tout</b> l’argent et tapez le montant → <span class="b">Fermer ma caisse</span>.
+    L’application dit <b>« C’est juste ✓ »</b> ou <b>« Il manque … »</b>. Après la fermeture, on ne peut plus rien ajouter pour la journée.</p>
+  </div>
+
+  <div class="bloc astuce">
+    <h2>Pas d’internet ?</h2>
+    <p style="margin:0">Continuez à travailler normalement. Un bandeau jaune l’indique ; vos saisies sont <b>gardées sur l’ordinateur</b> et envoyées <b>toutes seules</b> au retour du réseau. Ne fermez pas la session.</p>
+  </div>
+
+  <div class="bloc astuce">
+    <h2>Bandeau orange « nouvelle version » ?</h2>
+    <p style="margin:0">Quand vous avez un moment, cliquez <span class="b">Mettre à jour maintenant</span>. L’application se ferme, s’installe et <b>se rouvre toute seule</b> (environ une minute). Vos saisies sont gardées.</p>
+  </div>
+</div>
+
+<footer>
+  <span><b>Une erreur de saisie ?</b> Ne recommencez pas l’opération : prévenez la direction, qui corrigera.</span>
+  <span style="white-space:nowrap"><b>Besoin d’aide :</b> ____________________</span>
+</footer>
+</body>
+</html>

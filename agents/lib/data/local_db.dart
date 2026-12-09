@@ -99,6 +99,14 @@ class LocalDb extends _$LocalDb {
 
   Future<void> clearFailed() => delete(failedOps).go();
 
+  /// « Nouveau départ » (db/nettoyage_prod.sql) : on oublie TOUT ce qui est sur le poste
+  /// (copie locale, saisies de test en attente, saisies refusées).
+  Future<void> viderTout() async {
+    await delete(localRows).go();
+    await delete(outbox).go();
+    await delete(failedOps).go();
+  }
+
   Future<int> countPending() async => (await select(outbox).get()).length;
   Future<int> countFailed() async => (await select(failedOps).get()).length;
 }
