@@ -17,6 +17,14 @@
 -- =====================================================================
 begin;
 
+-- factures de test (si db/factures.sql est installé) : supprimées, et la numérotation repart à EG001
+do $$ begin
+  if to_regclass('public.factures') is not null then
+    delete from factures;
+    delete from facture_compteurs;
+  end if;
+end $$;
+
 delete from mouvements_caisse;
 delete from paiements;
 delete from caisse_sessions;

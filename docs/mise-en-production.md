@@ -9,6 +9,12 @@ La 1.6.1 sait vider sa copie locale après la remise à zéro de la base (étape
   Windows peut afficher « Windows a protégé votre ordinateur » (installeur non signé) :
   « Informations complémentaires » → « Exécuter quand même ».
 
+## 1 bis. Factures — `db/factures.sql`
+Supabase → SQL Editor → coller tout le fichier → Run (doit afficher `factures_numero`). Crée la table des factures,
+la numérotation EG001-MM-AAAA et les cases (vides) des coordonnées imprimées sur les factures.
+Les remplir ensuite dans **Mise en route → 6. Coordonnées sur les factures** (adresse, e-mail, téléphones, banque,
+numéro de compte) : ces informations ne sont jamais écrites dans le code, le dépôt GitHub étant public.
+
 ## 2. Vider les données de test — `db/nettoyage_prod.sql`
 Supabase → SQL Editor → coller tout le fichier → Run. **Irréversible.**
 Efface dossiers, paiements, caisses, mobile money, commandes, locations, clients, produits, véhicules ;
@@ -23,7 +29,8 @@ Se connecter sur https://elikya0travel.netlify.app avec le compte super admin �
 2. soldes réels Airtel / Orange / M-Pesa (recopiés des téléphones) ;
 3. catalogue et stock réel ;
 4. véhicules de location ;
-5. comptes des agents (Administration → Nouveau compte), un par personne, avec le bon rôle.
+5. comptes des agents (Administration → Nouveau compte), un par personne, avec le bon rôle ;
+6. coordonnées imprimées sur les factures (adresse, numéros légaux, banque).
 
 ## 4. Sécurité Supabase (à vérifier une fois)
 - Authentication → Sign In / Providers → **désactiver « Allow new users to sign up »**

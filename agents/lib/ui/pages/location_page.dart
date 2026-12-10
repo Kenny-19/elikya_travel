@@ -9,10 +9,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/data_service.dart';
+import '../../data/facture_logic.dart';
 import '../../data/local_db.dart';
 import '../../data/location_logic.dart';
 import '../../data/remote.dart';
 import '../../profile.dart';
+import '../facture_ui.dart';
 import '../navigation.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -84,6 +86,20 @@ class _LocationPageState extends State<LocationPage> with AutoRafraichi {
   }
 
   JsonRow? _vehicule(Object? id) => vehicules.where((v) => '${v['id']}' == '$id').firstOrNull;
+
+  /// Facture de la location (la même si elle existe déjà).
+  Future<void> _facture(JsonRow l) => faireFacture(
+    context,
+    data: data,
+    profile: widget.profile,
+    sourceType: 'location',
+    sourceId: l['id'] as Object,
+    clientId: l['client_id'],
+    clientNom:
+        '${(l['clients'] as Map?)?['nom'] ?? clients.where((x) => '${x['id']}' == '${l['client_id']}').firstOrNull?['nom'] ?? 'Client'}',
+    lignes: lignesLocation(l, _vehicule(l['vehicule_id'])),
+    devise: '${devises.where((x) => '${x['id']}' == '${l['devise_id']}').firstOrNull?['code'] ?? 'USD'}',
+  );
 
   // ---------------------------------------------------------------- actions
   Future<void> _louer([JsonRow? vehicule]) async {
@@ -290,6 +306,7 @@ class _LocationPageState extends State<LocationPage> with AutoRafraichi {
               onRemettre: () => _changerStatut(l, 'en_cours', 'Clés remises — location en cours'),
               onRendu: () => _changerStatut(l, 'terminee', 'Véhicule rendu — location terminée'),
               onAnnuler: () => _annuler(l),
+              onFacture: () => _facture(l),
             ),
         const SizedBox(height: 14),
         if (passees.isNotEmpty)
@@ -299,7 +316,13 @@ class _LocationPageState extends State<LocationPage> with AutoRafraichi {
             label: Text(historique ? 'Masquer l’historique' : 'Voir l’historique (${passees.length} dernières)'),
           ),
         if (historique)
-          for (final l in passees) _LigneLocation(location: l, vehicule: _vehicule(l['vehicule_id']), today: today),
+          for (final l in passees)
+            _LigneLocation(
+              location: l,
+              vehicule: _vehicule(l['vehicule_id']),
+              today: today,
+              onFacture: () => _facture(l),
+            ),
       ],
     );
   }
@@ -438,11 +461,12 @@ class _LigneLocation extends StatelessWidget {
     this.onRemettre,
     this.onRendu,
     this.onAnnuler,
+    this.onFacture,
   });
   final JsonRow location;
   final JsonRow? vehicule;
   final String today;
-  final VoidCallback? onRemettre, onRendu, onAnnuler;
+  final VoidCallback? onRemettre, onRendu, onAnnuler, onFacture;
 
   @override
   Widget build(BuildContext context) {
@@ -484,6 +508,14 @@ class _LigneLocation extends StatelessWidget {
               FilledButton(onPressed: onRemettre, child: const Text('Remettre les clés')),
             if (l['statut'] == 'en_cours' && onRendu != null)
               FilledButton(onPressed: onRendu, child: const Text('Véhicule rendu')),
+            if (l['statut'] != 'annulee' && onFacture != null) ...[
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: onFacture,
+                icon: const Icon(Icons.receipt_long, size: 18),
+                label: const Text('Facture'),
+              ),
+            ],
             if (l['statut'] == 'reservee' && onAnnuler != null)
               IconButton(tooltip: 'Annuler la location', onPressed: onAnnuler, icon: const Icon(Icons.close)),
           ],
@@ -637,9 +669,7 @@ class _LouerDialogState extends State<_LouerDialog> {
       setState(() => busy = false);
       return toast(
         context,
-        res.code == '23P01'
-            ? 'Ce véhicule vient d’être réservé sur ces dates par un autre poste.'
-            : '${res.error}',
+        res.code == '23P01' ? 'Ce véhicule vient d’être réservé sur ces dates par un autre poste.' : '${res.error}',
       );
     }
     Navigator.pop(context, res);

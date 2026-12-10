@@ -8,11 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/data_service.dart';
+import '../../data/facture_logic.dart';
 import '../../data/local_db.dart';
 import '../../data/location_logic.dart' show jourCle;
 import '../../data/remote.dart';
 import '../../data/voyage_logic.dart';
 import '../../profile.dart';
+import '../facture_ui.dart';
 import '../navigation.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -115,6 +117,20 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
   String _argent(num n, Object? deviseId) => Elk.money((n * 100).round() / 100, _code(deviseId));
 
   // ---------------------------------------------------------------- actions
+  /// Facture du dossier (la même si elle existe déjà).
+  Future<void> _facture(JsonRow d) => faireFacture(
+    context,
+    data: widget.data,
+    profile: widget.profile,
+    sourceType: 'dossier',
+    sourceId: d['id'] as Object,
+    clientId: d['client_id'],
+    clientNom:
+        '${(d['clients'] as Map?)?['nom'] ?? clients.where((x) => '${x['id']}' == '${d['client_id']}').firstOrNull?['nom'] ?? 'Client'}',
+    lignes: lignesDossier(d),
+    devise: _code(d['devise_id']),
+  );
+
   Future<void> _dossier([JsonRow? d]) async {
     final res = await showDialog<DataResult<JsonRow>>(
       context: context,
@@ -335,6 +351,7 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
               paiement: etats[d['id']]!,
               argent: (n) => _argent(n, d['devise_id']),
               onEncaisser: () => _encaisser(d),
+              onFacture: () => _facture(d),
               onModifier: () => _dossier(d),
               onAnnuler: () => _annuler(d),
               onMaj: (patch, msg) => _maj(d, patch, msg),
@@ -351,6 +368,7 @@ class _LigneDossier extends StatelessWidget {
     required this.paiement,
     required this.argent,
     required this.onEncaisser,
+    required this.onFacture,
     required this.onModifier,
     required this.onAnnuler,
     required this.onMaj,
@@ -358,7 +376,7 @@ class _LigneDossier extends StatelessWidget {
   final JsonRow dossier;
   final EtatPaiement paiement;
   final String Function(num) argent;
-  final VoidCallback onEncaisser, onModifier, onAnnuler;
+  final VoidCallback onEncaisser, onFacture, onModifier, onAnnuler;
   final void Function(JsonRow patch, String message) onMaj;
 
   String _details() {
@@ -407,6 +425,12 @@ class _LigneDossier extends StatelessWidget {
         ? OutlinedButton(
             onPressed: () => onMaj({'etape_visa': suivante}, 'Visa : ${etapesVisa[suivante]}'),
             child: Text('Passer à : ${etapesVisa[suivante]}'),
+          )
+        : a != 'devis' && total > 0
+        ? OutlinedButton.icon(
+            onPressed: onFacture,
+            icon: const Icon(Icons.receipt_long, size: 18),
+            label: const Text('Facture'),
           )
         : null;
 
@@ -503,6 +527,7 @@ class _LigneDossier extends StatelessWidget {
                 'obtenu' => onMaj({'etape_visa': 'obtenu'}, 'Visa obtenu 🎉'),
                 'refuse' => onMaj({'etape_visa': 'refuse'}, 'Visa refusé'),
                 'encaisser' => onEncaisser(),
+                'facture' => onFacture(),
                 'annuler' => onAnnuler(),
                 _ => null,
               },
@@ -510,6 +535,8 @@ class _LigneDossier extends StatelessWidget {
                 const PopupMenuItem(value: 'modifier', child: Text('Modifier le dossier')),
                 if (a != 'annule')
                   const PopupMenuItem(value: 'encaisser', child: Text('Encaisser / voir les paiements')),
+                if (a != 'annule' && a != 'devis' && total > 0)
+                  const PopupMenuItem(value: 'facture', child: Text('Facture')),
                 if (a == 'devis') const PopupMenuItem(value: 'confirme', child: Text('Le client confirme')),
                 if (enTraitement) const PopupMenuItem(value: 'obtenu', child: Text('Visa obtenu')),
                 if (enTraitement) const PopupMenuItem(value: 'refuse', child: Text('Visa refusé')),

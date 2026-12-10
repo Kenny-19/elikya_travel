@@ -4,7 +4,8 @@
      2. soldes réels des opérateurs mobile money (momo_comptes) ;
      3. catalogue + stock réel (produits) ;
      4. véhicules de location (vehicules) ;
-     5. comptes des agents (lien vers #admin).
+     5. comptes des agents (lien vers #admin) ;
+     6. coordonnées imprimées sur les factures (table parametres ; jamais dans le code : dépôt public).
    Les données de test se vident avant, avec db/nettoyage_prod.sql (voir docs/mise-en-production.md). */
 Elikya.registerModule({
   id: 'demarrage',
@@ -27,7 +28,11 @@ Elikya.registerModule({
         '<div class="toolbar" style="margin:0"><a class="btn" href="#admin">← Administration</a><button class="btn" id="refreshBtn">↻</button></div></div>'+
       '<div id="etapes"><span class="spin"></span></div>';
 
-    var cdf = null, comptes = [], produits = [], vehicules = [], nbComptes = null;
+    var cdf = null, comptes = [], produits = [], vehicules = [], nbComptes = null, params = {};
+    // coordonnées imprimées sur les factures (table parametres) — saisies ici, jamais dans le code (dépôt public)
+    var COORD = [['raison_sociale','Nom de la société'],['ville','Pays / province / ville'],['adresse','Adresse'],
+      ['id_nat','ID. NAT.'],['rccm','R.C.C.M'],['nif','NIF'],['email','E-mail'],['telephones','Téléphones'],
+      ['banque','Banque'],['compte_intitule','Intitulé du compte'],['compte_numero','Numéro de compte']];
 
     async function load(){
       var r = await Promise.all([
@@ -35,13 +40,16 @@ Elikya.registerModule({
         store.select('momo_comptes', { order:['id'] }),
         store.select('produits', { order:['designation'] }),
         store.select('vehicules', { order:['marque'] }),
-        store.select('users', {})
+        store.select('users', {}),
+        store.select('parametres', {})
       ]);
       if(!$('#etapes')) return;
       cdf = (r[0].data||[]).filter(function(d){ return d.code === 'CDF'; })[0] || null;
       comptes = r[1].data||[];
       produits = (r[2].data||[]).filter(function(p){ return p.actif !== false; });
       vehicules = (r[3].data||[]).filter(function(v){ return v.actif !== false; });
+      params = {}; (r[5].data||[]).forEach(function(x){ params[x.cle] = x.valeur || ''; });
+      var coordOk = ['adresse','email','telephones','banque','compte_numero'].every(function(k){ return String(params[k]||'').trim(); });
       nbComptes = (r[4].data||[]).filter(function(u){ return u.auth_id && u.actif !== false; }).length;
       var soldesOk = comptes.length && comptes.some(function(c){ return Number(c.solde) !== 0; });
 
@@ -95,6 +103,14 @@ Elikya.registerModule({
           etat(nbComptes > 1, nbComptes+' compte'+(nbComptes > 1 ? 's' : '')+' de connexion')+'</div>'+
           '<p class="dem-p">Un compte par agent, avec son rôle (ce qu’il voit dans l’application).</p>'+
           '<a class="btn" href="#admin">Gérer les comptes →</a>'+
+        '</div>'+
+        // 6. coordonnées des factures
+        '<div class="card dem"><div class="dem-h"><b>6</b><h3>Coordonnées sur les factures</h3>'+
+          etat(coordOk, coordOk ? 'complètes' : 'à compléter')+'</div>'+
+          '<p class="dem-p">Imprimées en haut et en bas de chaque facture (adresse, numéros légaux, banque).</p>'+
+          '<form id="coordForm" autocomplete="off"><div class="formgrid">'+COORD.map(function(c){
+            return field(c[1], '<input data-param="'+c[0]+'" value="'+esc(params[c[0]]||'')+'">');
+          }).join('')+'</div><button class="btn primary" type="submit" style="width:auto">Enregistrer les coordonnées</button></form>'+
         '</div>';
     }
 
@@ -124,6 +140,16 @@ Elikya.registerModule({
           res = await store.insert('produits', { ref:ref, designation:$('#pNom').value.trim(), prix:prix, stock:st, seuil_alerte:5, unite:'pièce', categorie:'Autre' });
           if(res.error) return h.toast(res.error.code === '23505' ? 'Ce code existe déjà' : res.error.message);
           h.toast('Produit ajouté'+h.saved(res)); f.reset();
+        } else if(f.id === 'coordForm'){
+          var champs = f.querySelectorAll('input[data-param]');
+          for(var j = 0; j < champs.length; j++){
+            var cle = champs[j].dataset.param, val = champs[j].value.trim();
+            if(val === String(params[cle]||'').trim()) continue;
+            res = params.hasOwnProperty(cle) ? await store.update('parametres', cle, { valeur:val })
+                                              : await store.insert('parametres', { cle:cle, valeur:val });
+            if(res.error) return h.toast(res.error.message);
+          }
+          h.toast('Coordonnées enregistrées'+(res ? h.saved(res) : ' ✓'));
         } else if(f.id === 'vehForm'){
           var tj = nombre($('#vTarif').value), tc = nombre($('#vChauf').value || '0');
           if(isNaN(tj) || tj < 0 || isNaN(tc) || tc < 0){ h.toast('Vérifiez les prix'); return; }

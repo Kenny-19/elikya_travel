@@ -9,9 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/data_service.dart';
+import '../../data/facture_logic.dart';
 import '../../data/local_db.dart';
 import '../../data/remote.dart';
 import '../../profile.dart';
+import '../facture_ui.dart';
 import '../navigation.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -287,12 +289,31 @@ class _FourniturePageState extends State<FourniturePage> with AutoRafraichi {
                 children: [
                   Text(_usd(c['total']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                   Pill(statutsCommande[c['statut']]!.$1, statutsCommande[c['statut']]!.$2),
+                  if (c['statut'] == 'livree')
+                    TextButton.icon(
+                      onPressed: () => _facture(c),
+                      icon: const Icon(Icons.receipt_long, size: 18),
+                      label: const Text('Facture'),
+                    ),
                 ],
               ),
             ),
           ),
     ];
   }
+
+  /// Facture de la commande (la même si elle existe déjà).
+  Future<void> _facture(JsonRow c) => faireFacture(
+    context,
+    data: data,
+    profile: widget.profile,
+    sourceType: 'commande',
+    sourceId: c['id'] as Object,
+    clientId: c['client_id'],
+    clientNom:
+        '${(c['clients'] as Map?)?['nom'] ?? clients.where((x) => '${x['id']}' == '${c['client_id']}').firstOrNull?['nom'] ?? 'Client'}',
+    lignes: lignesCommande(lignes.where((l) => '${l['commande_id']}' == '${c['id']}').toList(), produits),
+  );
 
   /// « 25 × Tuyau PVC Ø110, 3 × Casque » — ce qu'il faut préparer.
   String _resume(JsonRow c) => lignes
@@ -361,6 +382,12 @@ class _FourniturePageState extends State<FourniturePage> with AutoRafraichi {
                     onPressed: () => _setStatut(c, 'livree'),
                     icon: const Icon(Icons.check),
                     label: const Text('C’est livré'),
+                  ),
+                if (!brouillon)
+                  OutlinedButton.icon(
+                    onPressed: () => _facture(c),
+                    icon: const Icon(Icons.receipt_long),
+                    label: const Text('Facture'),
                   ),
                 TextButton(onPressed: () => _setStatut(c, 'annulee'), child: const Text('Annuler la commande')),
               ],

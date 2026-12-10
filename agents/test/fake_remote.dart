@@ -71,6 +71,18 @@ class FakeRemote implements Remote {
   Future<JsonRow?> insert(String table, JsonRow row) async {
     _check();
     if (_t(table).any((x) => x['id'] == row['id'])) throw RemoteError('duplicate key', '23505');
+    if (table == 'factures') {
+      // imite db/factures.sql : une facture par transaction, numéro et TVA donnés par la base
+      if (_t(table).any((x) => x['source_type'] == row['source_type'] && x['source_id'] == row['source_id'])) {
+        throw RemoteError('duplicate key value violates unique constraint', '23505');
+      }
+      final n = DateTime.now();
+      final mois = '${n.month.toString().padLeft(2, '0')}-${n.year}';
+      final rang = _t(table).where((x) => '${x['numero']}'.endsWith(mois)).length + 1;
+      final st = row['sous_total'] as num, taux = (row['taux_tva'] ?? 16) as num;
+      final tva = (st * taux).round() / 100;
+      row = {...row, 'numero': 'EG${rang.toString().padLeft(3, '0')}-$mois', 'tva': tva, 'total': st + tva};
+    }
     _t(table).add({...row});
     if (table == 'momo_transactions') _soldeMomo(null, row);
     return {...row};

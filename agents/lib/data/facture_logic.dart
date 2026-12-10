@@ -1,0 +1,119 @@
+// Factures : contenu (lignes, montants) d'une facture à partir d'une commande, d'un dossier voyage
+// ou d'une location. Fonctions PURES (testées : test/facture_test.dart).
+// Les montants saisis dans l'app sont HORS TAXE ; la TVA (16 %) s'ajoute. La base recalcule
+// TVA et total (db/factures.sql) : ici c'est pour l'aperçu avant d'enregistrer.
+import 'package:intl/intl.dart';
+
+import 'local_db.dart';
+import 'location_logic.dart';
+import 'voyage_logic.dart';
+
+const tauxTvaDefaut = 16;
+const activitesFacture = {'commande': 'Fourniture', 'dossier': 'Voyage', 'location': 'Location'};
+
+num _num(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
+num arrondi2(num n) => (n * 100).round() / 100;
+
+class LigneFacture {
+  const LigneFacture({
+    required this.quantite,
+    required this.description,
+    required this.unite,
+    required this.prixUnitaire,
+  });
+  final num quantite;
+  final String description;
+  final String unite;
+  final num prixUnitaire;
+  num get montant => arrondi2(quantite * prixUnitaire);
+
+  JsonRow toJson() => {
+    'quantite': quantite,
+    'description': description,
+    'unite': unite,
+    'prix_unitaire': prixUnitaire,
+    'montant': montant,
+  };
+
+  static LigneFacture fromJson(Map j) => LigneFacture(
+    quantite: _num(j['quantite']),
+    description: '${j['description'] ?? ''}',
+    unite: '${j['unite'] ?? ''}',
+    prixUnitaire: _num(j['prix_unitaire']),
+  );
+}
+
+num sousTotal(List<LigneFacture> l) => arrondi2(l.fold<num>(0, (s, x) => s + x.montant));
+num tvaDe(num sousTotal, [num taux = tauxTvaDefaut]) => arrondi2(sousTotal * taux / 100);
+
+String _jour(Object? d) {
+  final t = DateTime.tryParse('$d');
+  return t == null ? '' : DateFormat('dd/MM/yyyy').format(t);
+}
+
+/// Commande fourniture : une ligne par produit.
+List<LigneFacture> lignesCommande(List<JsonRow> lignes, List<JsonRow> produits) => [
+  for (final l in lignes)
+    () {
+      final p = produits.where((x) => '${x['id']}' == '${l['produit_id']}').firstOrNull;
+      final unite = '${p?['unite'] ?? ''}'.trim();
+      return LigneFacture(
+        quantite: _num(l['quantite']),
+        description: '${p?['designation'] ?? (l['produits'] as Map?)?['designation'] ?? 'Produit'}',
+        unite: unite.isEmpty || unite == 'pièce' ? 'PC' : unite,
+        prixUnitaire: _num(l['prix_unitaire']),
+      );
+    }(),
+];
+
+/// Dossier voyage : une ligne (service, destination, dates, voyageur, compagnie, référence).
+List<LigneFacture> lignesDossier(JsonRow d) {
+  final morceaux = <String>[
+    typesDossier[d['type']] ?? '${d['type'] ?? 'Service'}',
+    if ('${d['destination'] ?? ''}'.trim().isNotEmpty) '${d['destination']}',
+    if ('${d['pays'] ?? ''}'.trim().isNotEmpty) 'pays : ${d['pays']}',
+    if ('${d['hotel'] ?? ''}'.trim().isNotEmpty) 'hôtel : ${d['hotel']}',
+    if (d['date_depart'] != null)
+      d['date_retour'] != null
+          ? 'du ${_jour(d['date_depart'])} au ${_jour(d['date_retour'])}'
+          : 'le ${_jour(d['date_depart'])}',
+    if ('${d['compagnie'] ?? ''}'.trim().isNotEmpty) '${d['compagnie']}',
+    if ('${d['passager'] ?? ''}'.trim().isNotEmpty) 'voyageur : ${d['passager']}',
+    if ('${d['reference'] ?? ''}'.trim().isNotEmpty) 'réf. ${d['reference']}',
+  ];
+  return [
+    LigneFacture(quantite: 1, description: morceaux.join(' · '), unite: 'Forfait', prixUnitaire: _num(d['montant'])),
+  ];
+}
+
+/// Location : jours × prix par jour (le montant enregistré fait foi).
+List<LigneFacture> lignesLocation(JsonRow l, JsonRow? v) {
+  final jours = l['date_debut'] != null && l['date_fin'] != null
+      ? joursLocation('${l['date_debut']}', '${l['date_fin']}')
+      : 1;
+  final vehicule = v == null
+      ? 'véhicule'
+      : '${v['marque'] ?? ''} ${v['modele'] ?? ''}'.trim() +
+            (v['immatriculation'] != null ? ' (${v['immatriculation']})' : '');
+  final desc = [
+    'Location $vehicule',
+    'du ${_jour(l['date_debut'])} au ${_jour(l['date_fin'])}',
+    if (l['avec_chauffeur'] == true) 'avec chauffeur',
+  ].join(' · ');
+  final total = _num(l['montant']);
+  return [LigneFacture(quantite: jours, description: desc, unite: 'Jour', prixUnitaire: arrondi2(total / jours))];
+}
+
+/// « Mardi, le 09 Juin 2026 » (comme sur les factures papier d'Elikya Group).
+String dateFacture(DateTime d) {
+  String maj(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+  final f = DateFormat('EEEE', 'fr_FR').format(d), m = DateFormat('MMMM', 'fr_FR').format(d);
+  return '${maj(f)}, le ${DateFormat('dd', 'fr_FR').format(d)} ${maj(m)} ${d.year}';
+}
+
+/// « $ 3 875,00 » ou « 280 000,00 FC ».
+String montantFacture(num n, String devise) {
+  // espace ordinaire comme séparateur de milliers (l'espace fine française ne s'imprime pas partout)
+  final s = NumberFormat('#,##0.00', 'fr_FR').format(n).replaceAll(' ', ' ').replaceAll(' ', ' ');
+  return devise == 'CDF' ? '$s FC' : '\$ $s';
+}

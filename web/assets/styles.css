@@ -308,3 +308,38 @@ body.lecture-seule [data-ecriture]{display:none!important}
 .dem-liste label{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px}
 .dem-liste input{width:90px;font:inherit;font-weight:700;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--ink);text-align:right}
 @media(max-width:820px){.dem-soldes,.dem-g4{grid-template-columns:1fr}}
+
+/* ===== Factures (aperçu « papier », imprimable) ===== */
+.fact-voile{position:fixed;inset:0;background:rgba(7,24,49,.55);z-index:70;overflow:auto;padding:24px 12px}
+.fact-boite{max-width:820px;margin:0 auto}
+.fact-actions{display:flex;gap:10px;justify-content:flex-end;margin-bottom:10px}
+.fact{background:#fff;color:#0b1f3a;padding:34px 40px;border-radius:6px;font-size:13px;min-height:1050px;display:flex;flex-direction:column}
+.fact-tete{display:flex;justify-content:space-between;gap:20px}
+.fact-logo{display:flex;align-items:center;gap:9px;font-size:20px}
+.fact-logo img{width:46px;height:46px;border-radius:10px}
+.fact-logo b{font-weight:800}.fact-logo em{font-style:normal;color:#f2882a}
+.fact-act{color:#5b6b82;margin:5px 0 0 4px}
+.fact-coord{text-align:right;color:#5b6b82;font-size:11px;line-height:1.45}
+.fact h2{text-align:center;font-size:28px;margin:26px 0 20px;color:#0b1f3a}
+.fact-bande{display:flex;justify-content:space-between;gap:12px;border-top:1.5px solid #0b1f3a;border-bottom:1.5px solid #0b1f3a;padding:5px 0;margin-bottom:16px}
+.fact-bande .num-f{font-weight:800}
+.fact-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.fact-table th,.fact-table td{border:1px solid #0b1f3a;padding:5px 7px;background:#fff;color:#0b1f3a}
+.fact-table th{font-size:12px;letter-spacing:0;text-transform:none;font-weight:700;text-align:center}
+.fact-table .r{text-align:right}.fact-table .c{text-align:center}
+.fact-table tr.vide td{height:22px}
+.fact-table tbody tr:hover{background:none}
+.fact-totaux{margin-left:auto;width:300px;margin-top:6px}
+.fact-totaux div{display:flex;justify-content:space-between;padding:2px 0;font-weight:700}
+.fact-totaux .fort{border-top:1.5px solid #0b1f3a;border-bottom:1.5px solid #0b1f3a;margin-top:4px;padding:5px 0;font-size:15px}
+.fact-signe{margin:40px 60px 110px auto;font-weight:700}
+.fact-banque{margin-top:auto;margin-left:150px;line-height:1.5}
+@media(max-width:820px){.fact{padding:18px;min-height:0}.fact-tete{flex-direction:column}.fact-coord{text-align:left}.fact-banque{margin-left:0}}
+@media print{
+  body.fact-ouverte .app,body.fact-ouverte .netbar,body.fact-ouverte .mtop,body.fact-ouverte .toast{display:none!important}
+  body.fact-ouverte .fact-voile{position:static;background:none;padding:0;overflow:visible}
+  body.fact-ouverte .fact-boite{max-width:none}
+  body.fact-ouverte .fact{padding:0;min-height:0;border-radius:0}
+  body.fact-ouverte .no-print{display:none!important}
+  @page{size:A4;margin:14mm}
+}

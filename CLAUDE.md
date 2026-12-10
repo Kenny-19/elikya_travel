@@ -38,6 +38,7 @@ db/superadmin.sql       # super admin : rôle + RLS users/roles réservée (cf. 
 db/location.sql         # location de véhicules : tables vehicules + locations, anti-chevauchement, droit « location »
 db/momo_soldes.sql      # mobile money : le solde des opérateurs suit les opérations réussies (déclencheur)
 db/stock_auto.sql       # fourniture : le stock baisse tout seul quand une commande passe « livrée » (déclencheur)
+db/factures.sql         # FACTURES : table + numéro EG001-MM-AAAA donné par la base (déclencheur), TVA 16 % calculée, coordonnées dans parametres
 db/nettoyage_prod.sql   # MISE EN PROD : vide les données de test + signal « nouveau départ » (parametres.donnees_version) — cf. docs/mise-en-production.md
 db/voyage.sql           # voyage complété : dates, détails par service, étapes visa, encaissements (paiements)
 supabase/functions/admin-comptes/ # Edge Function : création / gestion des comptes (super admin seul)
@@ -63,7 +64,7 @@ docs/                   # architecture.md, roadmap.md, mise-en-production.md, Gu
 ```
 
 ## Comment lancer (dev)
-1. Appliquer dans Supabase (SQL Editor → Run), dans l'ordre : `db/schema.sql`, `db/roles.sql`, `db/location.sql`, `db/voyage.sql`, `db/momo_soldes.sql`, `db/stock_auto.sql`, puis `db/superadmin.sql`.
+1. Appliquer dans Supabase (SQL Editor → Run), dans l'ordre : `db/schema.sql`, `db/roles.sql`, `db/location.sql`, `db/voyage.sql`, `db/momo_soldes.sql`, `db/stock_auto.sql`, `db/factures.sql`, puis `db/superadmin.sql`.
 2. Créer un utilisateur : Supabase → Authentication → Users → Add user (Auto Confirm), avec le
    **même e-mail** qu'une fiche `users` (ex. `dg@elikyagroup.cd` pour le site), puis relancer `db/roles.sql`.
 3. `cp web/config.example.js web/config.js` puis coller la **clé anon** (Settings → API).
@@ -138,6 +139,11 @@ Voir `docs/roadmap.md`. Rôles ✅, app agents Flutter complète (Voyage, Caisse
   Règles : mots simples, un gros bouton d’action, choix en pastilles plutôt que listes, pas de hauteur fixe
   qui coupe le texte (zoom Windows), statut toujours écrit.
 - Briques communes dans `agents/lib/ui/widgets.dart` (PageHeader, Kpi, TableCard, AmountField, dropdown, toast).
+- **Factures** (commandes, dossiers voyage, locations ; jamais le mobile money) : bouton « Facture » → `faireFacture`
+  (`lib/ui/facture_ui.dart`), contenu figé (`lib/data/facture_logic.dart`, montants saisis = HT, + TVA 16 %), PDF modèle papier
+  (`lib/ui/facture_pdf.dart`) enregistré dans `Documents\Elikya Group\Factures` ; une facture par transaction (refaire = rouvrir).
+  Il faut internet pour créer (le numéro vient de la base). Coordonnées et banque imprimées = table `parametres`, saisies dans
+  « Mise en route » (étape 6) — **jamais** de numéro de compte, e-mail ou téléphone dans le dépôt (public). Site : page `factures.js` (liste du mois, aperçu imprimable).
 - **Jamais de message technique à l’écran** : les erreurs de la base sont traduites une seule fois (`lib/data/erreurs.dart` → `messageClair` ;
   site : `clair()` dans `data.js`, le code est gardé, le détail part dans la console). Session expirée (jeton refusé) :
   retour calme à l’écran de connexion (`DataService.sessionExpiree` / événement `elikya:session-expiree`), saisies gardées en attente.

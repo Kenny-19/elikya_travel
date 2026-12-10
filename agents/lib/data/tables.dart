@@ -28,6 +28,7 @@ const tables = <String, TableDef>{
     rels: {'clients': ('clients', 'client_id'), 'devises': ('devises', 'devise_id'), 'users': ('users', 'agent_id')},
   ),
   'commandes': TableDef(ts: true, rels: {'clients': ('clients', 'client_id')}),
+  'factures': TableDef(ts: true, rels: {'clients': ('clients', 'client_id')}),
   'commande_lignes': TableDef(
     rels: {'produits': ('produits', 'produit_id'), 'commandes': ('commandes', 'commande_id')},
   ),
