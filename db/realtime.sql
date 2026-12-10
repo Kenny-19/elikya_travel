@@ -1,5 +1,5 @@
 -- =====================================================================
---  Elikya Gestion — TEMPS RÉEL (Supabase Realtime)
+--  Elikya Gestion — TEMPS RÉEL (Supabase Realtime) — FACULTATIF, à lancer quand on le décide
 --  À lancer APRÈS les autres scripts (Supabase → SQL Editor → Run). Relançable sans risque.
 --
 --  La base PRÉVIENT l'app des agents et le site dès qu'une donnée change (au lieu que chaque
@@ -26,6 +26,12 @@ begin
     end if;
   end loop;
 end $$;
+
+-- INTERRUPTEUR : tant que ce paramètre n'existe pas, l'app et le site relisent toutes les 30 s (comme avant).
+-- Lancer ce script l'allume : ils passent au temps réel tout seuls, sans nouvelle version à publier.
+-- (Pour revenir en arrière : update parametres set valeur = 'non' where cle = 'temps_reel';)
+insert into parametres (cle, valeur) values ('temps_reel', 'oui')
+on conflict (cle) do update set valeur = 'oui', maj_le = now();
 
 -- vérification : la liste des tables suivies en temps réel
 select tablename from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' order by 1;

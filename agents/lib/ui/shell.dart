@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/data_service.dart';
 import '../data/erreurs.dart';
 import '../data/mise_a_jour.dart';
+import '../data/remote.dart';
 import '../profile.dart';
 import 'mise_a_jour_ui.dart';
 import 'modules.dart';
@@ -34,14 +35,10 @@ class _ShellState extends State<Shell> {
     super.initState();
     widget.data.status.addListener(_onStatus);
     Navigation.demande.addListener(_onNavigation);
-    // Temps réel : la base prévient (db/realtime.sql) → l'écran ouvert se relit sans sablier.
-    // Plusieurs changements rapprochés = une seule relecture (attente de 0,7 s).
-    _tempsReel = widget.data.remote.changements().listen((_) {
-      _attente?.cancel();
-      _attente = Timer(const Duration(milliseconds: 700), () => Rafraichir.tick.value++);
-    }, onError: (_) {});
-    // secours si la connexion temps réel tombe (internet instable) : relecture toutes les 3 minutes
-    _horloge = Timer.periodic(const Duration(minutes: 3), (_) => Rafraichir.tick.value++);
+    // Par défaut : l'écran ouvert se relit toutes les 30 s. Si le temps réel est allumé
+    // (db/realtime.sql → parametres.temps_reel = oui), on passe au temps réel (voir _tempsReelSiActive).
+    _horloge = Timer.periodic(const Duration(seconds: 30), (_) => Rafraichir.tick.value++);
+    _tempsReelSiActive();
     // mise à jour à distance : vérifier au démarrage puis toutes les 3 heures
     final maj = MiseAJour.instance;
     if (maj != null) {
@@ -59,6 +56,19 @@ class _ShellState extends State<Shell> {
     widget.data.status.removeListener(_onStatus);
     Navigation.demande.removeListener(_onNavigation);
     super.dispose();
+  }
+
+  /// Temps réel (facultatif, interrupteur parametres.temps_reel) : la base prévient → l'écran ouvert se relit
+  /// sans sablier ; plusieurs changements rapprochés = une seule relecture (0,7 s) ; secours toutes les 3 min.
+  Future<void> _tempsReelSiActive() async {
+    final r = await widget.data.select('parametres', const Query(eq: {'cle': 'temps_reel'}));
+    if (!mounted || '${r.data?.firstOrNull?['valeur']}' != 'oui') return;
+    _tempsReel = widget.data.remote.changements().listen((_) {
+      _attente?.cancel();
+      _attente = Timer(const Duration(milliseconds: 700), () => Rafraichir.tick.value++);
+    }, onError: (_) {});
+    _horloge?.cancel();
+    _horloge = Timer.periodic(const Duration(minutes: 3), (_) => Rafraichir.tick.value++);
   }
 
   // l'accueil (ou une autre page) demande d'aller dans un module

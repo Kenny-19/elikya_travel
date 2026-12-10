@@ -15,9 +15,11 @@ la numérotation EG001-MM-AAAA et les cases (vides) des coordonnées imprimées 
 Les remplir ensuite dans **Mise en route → 6. Coordonnées sur les factures** (adresse, e-mail, téléphones, banque,
 numéro de compte) : ces informations ne sont jamais écrites dans le code, le dépôt GitHub étant public.
 
-## 1 ter. Temps réel — `db/realtime.sql`
-Supabase → SQL Editor → coller tout le fichier → Run (affiche la liste des tables suivies). La base prévient alors
-l’app et le site à chaque saisie : tout s’actualise en ~1 seconde, sans relire la base en boucle.
+## Plus tard, si on le décide : temps réel — `db/realtime.sql`
+Pas nécessaire au démarrage : sans ce script, l’app et le site se mettent à jour toutes les 30 secondes.
+Le lancer (Supabase → SQL Editor → Run) allume le temps réel : tout s’actualise en ~1 seconde et la charge
+sur Supabase suit l’activité réelle. Rien à republier (app 1.7.0 ou plus). Pour éteindre :
+`update parametres set valeur = 'non' where cle = 'temps_reel';`
 
 ## 2. Vider les données de test — `db/nettoyage_prod.sql`
 Supabase → SQL Editor → coller tout le fichier → Run. **Irréversible.**

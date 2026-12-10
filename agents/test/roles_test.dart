@@ -27,8 +27,11 @@ void main() {
     expect(momo.can('voyage'), isFalse);
   });
 
-  Future<DataService> pumpShell(WidgetTester t, Profile p) async {
+  Future<DataService> pumpShell(WidgetTester t, Profile p, {bool tempsReel = false}) async {
     final remote = FakeRemote()
+      ..server['parametres'] = [
+        if (tempsReel) {'cle': 'temps_reel', 'valeur': 'oui'},
+      ]
       ..server['dossiers'] = [
         {
           'id': 'd1',
@@ -103,7 +106,7 @@ void main() {
     await data.local.close();
   });
   testWidgets('temps réel : une saisie faite sur un autre poste apparaît en ~1 s, sans clic', (t) async {
-    final data = await pumpShell(t, _p('Agent Mobile Money', {'momo': true, 'caisse': true}));
+    final data = await pumpShell(t, _p('Agent Mobile Money', {'momo': true, 'caisse': true}), tempsReel: true);
     await t.tap(find.text('Mobile Money'));
     await t.pumpAndSettle();
     final remote = data.remote as FakeRemote;
@@ -116,6 +119,22 @@ void main() {
     await t.pump(const Duration(milliseconds: 800));
     await t.pumpAndSettle();
     expect(find.text(Elk.money(777, 'USD')), findsOneWidget);
+    await data.local.close();
+  });
+
+  testWidgets('temps réel éteint (realtime.sql pas lancé) : relecture toutes les 30 s comme avant', (t) async {
+    final data = await pumpShell(t, _p('Agent Mobile Money', {'momo': true, 'caisse': true}));
+    await t.tap(find.text('Mobile Money'));
+    await t.pumpAndSettle();
+    final remote = data.remote as FakeRemote;
+    remote.server['momo_comptes']!.first['solde'] = 555;
+    remote.signaler('momo_comptes');
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    expect(find.text(Elk.money(555, 'USD')), findsNothing, reason: 'signal ignoré : interrupteur éteint');
+    await t.pump(const Duration(seconds: 30));
+    await t.pumpAndSettle();
+    expect(find.text(Elk.money(555, 'USD')), findsOneWidget, reason: 'relecture des 30 s');
     await data.local.close();
   });
 }

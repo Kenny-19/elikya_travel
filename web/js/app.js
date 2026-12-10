@@ -95,10 +95,11 @@
     if(id && id !== current && Elikya.user) route(id);
   });
 
-  // ----- Temps réel : la base PRÉVIENT (db/realtime.sql) → la page affichée se relit toute seule -----
+  // ----- Mise à jour des pages : toutes les 30 s par défaut ; temps réel si allumé -----
+  // Temps réel (facultatif) : db/realtime.sql pose parametres.temps_reel = oui → la base PRÉVIENT et la page se relit seule.
   // Plusieurs changements rapprochés = une seule relecture. Pas de relecture quand l'onglet est caché
   // (elle se fait au retour sur l'onglet), pendant une saisie, menu ouvert, ni sur #admin.
-  // Secours : relecture toutes les 3 minutes si la connexion temps réel tombe.
+  // Temps réel allumé : secours toutes les 3 minutes si la connexion temps réel tombe.
   var aRelire = false, attente = null;
   function relirePage(){
     if(!current || current === 'admin' || !Elikya.user) return;
@@ -115,10 +116,14 @@
   }
   function changementRecu(){ clearTimeout(attente); attente = setTimeout(relirePage, 700); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && aRelire) relirePage(); });
-  setInterval(relirePage, 180000);
+  var minuterie = setInterval(relirePage, 30000);
   var canal = null;
-  function ecouterTempsReel(){
+  async function ecouterTempsReel(){
     if(canal || !Elikya.db || !Elikya.db.channel) return;
+    var r = await Elikya.data.select('parametres', { eq:{ cle:'temps_reel' } });
+    var p = r.data && r.data[0];
+    if(!p || p.valeur !== 'oui') return;          // interrupteur éteint : on reste sur les 30 s
+    clearInterval(minuterie); minuterie = setInterval(relirePage, 180000);
     try{
       canal = Elikya.db.channel('elikya-changements')
         .on('postgres_changes', { event:'*', schema:'public' }, changementRecu)
