@@ -23,7 +23,15 @@
       password: document.getElementById('password').value
     });
     btn.disabled=false; btn.textContent="Se connecter";
-    if(res.error){ msg.className='msg err'; msg.textContent="Échec : "+res.error.message; return; }
+    if(res.error){
+      console.warn('Connexion :', res.error.code || '', res.error.message);
+      var m = String(res.error.message||'').toLowerCase(), c = String(res.error.code||'');
+      msg.className='msg err';
+      msg.textContent = (c === 'invalid_credentials' || /invalid login/.test(m)) ? "E-mail ou mot de passe incorrect."
+        : (/rate limit/.test(m) || /rate_limit/.test(c)) ? "Trop d’essais. Attendez une minute puis réessayez."
+        : "Connexion impossible pour le moment. Réessayez dans un instant.";
+      return;
+    }
     boot();
   });
 
@@ -66,7 +74,8 @@
     root.rafraichir = null;   // un module peut fournir sa fonction de relecture (sinon : son bouton ↻)
     root.innerHTML = '';
     Promise.resolve(m.render(root)).catch(function(err){
-      root.innerHTML = '<div class="card"><p style="color:var(--crit)">Erreur module : '+err.message+'</p></div>';
+      console.error('Module', m.id, err);
+      root.innerHTML = '<div class="card"><p style="color:var(--crit)">Cette page n’a pas pu s’afficher. Rechargez la page ; si cela continue, prévenez l’administrateur.</p></div>';
     });
   }
 
@@ -147,12 +156,24 @@
   async function showFailed(){
     var items = await Elikya.data.failedItems();
     var txt = items.map(function(it){
-      return '• '+it.table+' ('+it.op+', '+(it.at||'').slice(0,16).replace('T',' ')+') : '+it.error;
+      return '• '+(it.at||'').slice(0,16).replace('T',' ')+' : '+it.error;
     }).join('\n');
     if(confirm('Saisies refusées par la base en ligne :\n\n'+txt+'\n\nOK = effacer cette liste (après les avoir ressaisies si besoin).')){
       Elikya.data.clearFailed();
     }
   }
+
+  // Session expirée (jeton refusé) : retour calme à l'écran de connexion, sans message technique
+  window.addEventListener('elikya:session-expiree', async function(){
+    if(sessionExpireeEnCours) return; sessionExpireeEnCours = true;
+    try{ if(Elikya.db) await Elikya.db.auth.signOut({ scope:'local' }); }catch(e){}
+    document.getElementById('appView').classList.add('hidden');
+    document.getElementById('loginView').classList.remove('hidden');
+    var m = document.getElementById('loginMsg');
+    m.className = 'msg'; m.textContent = 'Votre session a expiré. Reconnectez-vous pour continuer.';
+    sessionExpireeEnCours = false;
+  });
+  var sessionExpireeEnCours = false;
 
   // Session : lue localement (marche hors ligne si le poste s'est déjà connecté une fois)
   async function currentUser(){

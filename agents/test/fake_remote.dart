@@ -5,6 +5,7 @@ import 'package:elikya_agents/data/tables.dart';
 
 class FakeRemote implements Remote {
   bool net = true;
+  bool sessionMorte = false; // imite « Invalid Refresh Token » de Supabase
   final server = <String, List<JsonRow>>{
     'devises': [
       {'id': 1, 'code': 'USD', 'taux': 1, 'actif': true},
@@ -34,6 +35,7 @@ class FakeRemote implements Remote {
 
   void _check() {
     if (!net) throw RemoteNetworkError('Failed host lookup');
+    if (sessionMorte) throw RemoteError('Invalid Refresh Token: Refresh Token Not Found', 'refresh_token_not_found');
   }
 
   List<JsonRow> _t(String t) => server.putIfAbsent(t, () => []);

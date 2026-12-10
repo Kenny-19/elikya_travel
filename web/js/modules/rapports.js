@@ -68,7 +68,7 @@ Elikya.registerModule({
       ]);
       if(!$('#jours')) return;   // on a changé d'écran pendant le chargement
       var err = r.filter(function(x){ return x.error; })[0];
-      if(err) h.toast('Attention : '+err.error.message);
+      if(err) h.toast(err.error.message);
 
       var devises = r[0].data||[];
       var entries = S.journal({ devises:devises, dossiers:r[1].data||[], commandes:r[2].data||[], momo_transactions:r[3].data||[], locations:r[7].data||[] });

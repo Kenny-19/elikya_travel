@@ -155,9 +155,7 @@ class _FourniturePageState extends State<FourniturePage> with AutoRafraichi {
     if (!mounted) return;
     toast(
       context,
-      res.ok
-          ? 'Commande ${c['ref']} : ${statutsCommande[statut]!.$1}${savedSuffix(res.offline)}'
-          : 'Erreur : ${res.error}',
+      res.ok ? 'Commande ${c['ref']} : ${statutsCommande[statut]!.$1}${savedSuffix(res.offline)}' : '${res.error}',
     );
     _load();
   }
@@ -199,7 +197,7 @@ class _FourniturePageState extends State<FourniturePage> with AutoRafraichi {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text('Erreur : $error', style: const TextStyle(color: Elk.crit)),
+            child: Text('$error', style: const TextStyle(color: Elk.crit)),
           ),
         if (loading)
           const Padding(
@@ -483,7 +481,7 @@ class _CompterDialogState extends State<_CompterDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     Navigator.pop(context, res);
   }
@@ -561,7 +559,7 @@ class _ProduitDialogState extends State<_ProduitDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, res.code == '23505' ? 'Ce code existe déjà.' : 'Erreur : ${res.error}');
+      return toast(context, res.code == '23505' ? 'Ce code existe déjà.' : '${res.error}');
     }
     Navigator.pop(context, res);
   }
@@ -663,7 +661,7 @@ class _CommandeDialogState extends State<_CommandeDialog> {
     if (!mounted) return;
     if (!cmd.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${cmd.error}');
+      return toast(context, '${cmd.error}');
     }
     for (final l in lignes) {
       final r = await widget.data.insert('commande_lignes', {

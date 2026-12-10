@@ -107,7 +107,7 @@ Elikya.registerModule({
           var t = nombre($('#taux').value);
           if(!(t > 0)){ h.toast('Indiquez le taux (ex. 2850)'); return; }
           res = await store.update('devises', cdf.id, { taux:t });
-          if(res.error) return h.toast('Erreur : '+res.error.message);
+          if(res.error) return h.toast(res.error.message);
           h.toast('Taux enregistré : 1 $ = '+h.num(t)+' FC'+h.saved(res));
         } else if(f.id === 'soldesForm'){
           var ins = f.querySelectorAll('input[data-compte]');
@@ -115,21 +115,21 @@ Elikya.registerModule({
             var v = nombre(ins[i].value);
             if(isNaN(v)) { h.toast('Solde illisible : '+ins[i].value); return; }
             res = await store.update('momo_comptes', Number(ins[i].dataset.compte), { solde:v });
-            if(res.error) return h.toast('Erreur : '+res.error.message);
+            if(res.error) return h.toast(res.error.message);
           }
           h.toast('Soldes enregistrés'+h.saved(res));
         } else if(f.id === 'prodForm'){
           var ref = $('#pRef').value.trim().toUpperCase(), prix = nombre($('#pPrix').value), st = parseInt($('#pStock').value, 10);
           if(isNaN(prix) || prix < 0 || isNaN(st) || st < 0){ h.toast('Vérifiez le prix et la quantité'); return; }
           res = await store.insert('produits', { ref:ref, designation:$('#pNom').value.trim(), prix:prix, stock:st, seuil_alerte:5, unite:'pièce', categorie:'Autre' });
-          if(res.error) return h.toast(res.error.code === '23505' ? 'Ce code existe déjà' : 'Erreur : '+res.error.message);
+          if(res.error) return h.toast(res.error.code === '23505' ? 'Ce code existe déjà' : res.error.message);
           h.toast('Produit ajouté'+h.saved(res)); f.reset();
         } else if(f.id === 'vehForm'){
           var tj = nombre($('#vTarif').value), tc = nombre($('#vChauf').value || '0');
           if(isNaN(tj) || tj < 0 || isNaN(tc) || tc < 0){ h.toast('Vérifiez les prix'); return; }
           res = await store.insert('vehicules', { marque:$('#vMarque').value.trim(), immatriculation:$('#vImmat').value.trim().toUpperCase(),
             tarif_jour:tj, tarif_chauffeur_jour:tc, statut:'disponible' });
-          if(res.error) return h.toast(res.error.code === '23505' ? 'Cette immatriculation existe déjà' : 'Erreur : '+res.error.message);
+          if(res.error) return h.toast(res.error.code === '23505' ? 'Cette immatriculation existe déjà' : res.error.message);
           h.toast('Véhicule ajouté'+h.saved(res)); f.reset();
         }
         load();
@@ -142,7 +142,7 @@ Elikya.registerModule({
       var st = parseInt(inp.value, 10);
       if(isNaN(st) || st < 0){ h.toast('Quantité illisible'); return; }
       var res = await store.update('produits', inp.dataset.stock, { stock:st });
-      h.toast(res.error ? 'Erreur : '+res.error.message : 'Stock enregistré'+h.saved(res));
+      h.toast(res.error ? res.error.message : 'Stock enregistré'+h.saved(res));
     });
 
     $('#refreshBtn').addEventListener('click', load);

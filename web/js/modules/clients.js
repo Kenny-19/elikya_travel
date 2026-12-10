@@ -53,7 +53,7 @@ Elikya.registerModule({
         store.select('commandes', { limit:20000 })
       ]);
       var err = r.filter(function(x){ return x.error; })[0];
-      if(err) h.toast('Erreur : '+err.error.message);
+      if(err) h.toast(err.error.message);
       clients = r[0].data||[];
       stats = S.statsClients(r[2].data||[], r[3].data||[], r[1].data||[]);
       draw();
@@ -108,7 +108,7 @@ Elikya.registerModule({
       var me = Elikya.profile && Elikya.profile.user_id;
       var res = editId ? await store.update('clients', editId, row) : await store.insert('clients', Object.assign({ cree_par: me || null }, row));
       btn.disabled = false; btn.textContent = 'Enregistrer';
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast('Client '+row.nom+' enregistré'+h.saved(res));
       $('#fCard').classList.add('hidden');
       load();

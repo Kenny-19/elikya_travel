@@ -121,7 +121,7 @@ class _LocationPageState extends State<LocationPage> with AutoRafraichi {
   Future<void> _changerStatut(JsonRow l, String statut, String message) async {
     final res = await data.update('locations', l['id'] as Object, {'statut': statut});
     if (!mounted) return;
-    toast(context, res.ok ? '$message${savedSuffix(res.offline)}' : 'Erreur : ${res.error}');
+    toast(context, res.ok ? '$message${savedSuffix(res.offline)}' : '${res.error}');
     _load();
   }
 
@@ -155,7 +155,7 @@ class _LocationPageState extends State<LocationPage> with AutoRafraichi {
       context,
       res.ok
           ? (enEntretien ? 'Véhicule mis en entretien' : 'Véhicule remis en service') + savedSuffix(res.offline)
-          : 'Erreur : ${res.error}',
+          : '${res.error}',
     );
     _load();
   }
@@ -227,7 +227,7 @@ class _LocationPageState extends State<LocationPage> with AutoRafraichi {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text('Erreur : $error', style: const TextStyle(color: Elk.crit)),
+            child: Text('$error', style: const TextStyle(color: Elk.crit)),
           ),
         const SizedBox(height: 22),
         const TitreSection('Nos véhicules'),
@@ -594,7 +594,7 @@ class _LouerDialogState extends State<_LouerDialog> {
       'cree_par': widget.profile.userId,
     });
     if (!mounted) return;
-    if (!res.ok) return toast(context, 'Erreur : ${res.error}');
+    if (!res.ok) return toast(context, '${res.error}');
     setState(() {
       clients = [...clients, res.data!]..sort((a, b) => '${a['nom']}'.compareTo('${b['nom']}'));
       clientId = res.data!['id'];
@@ -637,9 +637,9 @@ class _LouerDialogState extends State<_LouerDialog> {
       setState(() => busy = false);
       return toast(
         context,
-        res.error!.contains('chevauchement')
+        res.code == '23P01'
             ? 'Ce véhicule vient d’être réservé sur ces dates par un autre poste.'
-            : 'Erreur : ${res.error}',
+            : '${res.error}',
       );
     }
     Navigator.pop(context, res);
@@ -856,7 +856,7 @@ class _VehiculeDialogState extends State<_VehiculeDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, res.code == '23505' ? 'Cette immatriculation existe déjà.' : 'Erreur : ${res.error}');
+      return toast(context, res.code == '23505' ? 'Cette immatriculation existe déjà.' : '${res.error}');
     }
     Navigator.pop(context, res);
   }

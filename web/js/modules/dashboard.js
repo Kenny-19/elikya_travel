@@ -134,7 +134,7 @@ Elikya.registerModule({
       }).join('')+'<div style="display:flex;font-size:13px;border-top:1px solid var(--line);padding-top:9px"><span>Total</span><b class="tnum" style="margin-left:auto">'+usd(floatTot)+'</b></div>'
         : '<p style="color:var(--muted);margin:0">Aucun compte opérateur.</p>';
 
-      if(err) h.toast('Attention : '+err.error.message);
+      if(err) h.toast(err.error.message);
     }
 
     $('#seg').addEventListener('click', function(e){

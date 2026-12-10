@@ -153,7 +153,7 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
   Future<void> _maj(JsonRow d, JsonRow patch, String message) async {
     final res = await data.update('dossiers', d['id'] as Object, patch);
     if (!mounted) return;
-    toast(context, res.ok ? '$message${savedSuffix(res.offline)}' : 'Erreur : ${res.error}');
+    toast(context, res.ok ? '$message${savedSuffix(res.offline)}' : '${res.error}');
     _load();
   }
 
@@ -281,7 +281,7 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text('Erreur : $error', style: const TextStyle(color: Elk.crit)),
+            child: Text('$error', style: const TextStyle(color: Elk.crit)),
           ),
         const SizedBox(height: 18),
         Wrap(
@@ -573,7 +573,7 @@ class _EncaisserDialogState extends State<_EncaisserDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     var message = 'Encaissement de ${Elk.money(montant, _code(devise))} enregistré${savedSuffix(res.offline)}';
     // même argent, même geste : on l'ajoute à la caisse du jour si l'agent le souhaite
@@ -812,7 +812,7 @@ class _DossierDialogState extends State<_DossierDialog> {
       'cree_par': widget.profile.userId,
     });
     if (!mounted) return;
-    if (!res.ok) return toast(context, 'Erreur : ${res.error}');
+    if (!res.ok) return toast(context, '${res.error}');
     setState(() {
       clients = [...clients, res.data!]..sort((a, b) => '${a['nom']}'.compareTo('${b['nom']}'));
       clientId = res.data!['id'];
@@ -860,7 +860,7 @@ class _DossierDialogState extends State<_DossierDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     // acompte reçu à la création : enregistré comme un encaissement
     final a = parseAmount(_acompte.text);

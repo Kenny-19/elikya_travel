@@ -133,10 +133,7 @@ class _CaissePageState extends State<CaissePage> with AutoRafraichi {
     });
     if (!mounted) return;
     if (!res.ok) {
-      return toast(
-        context,
-        res.code == '23505' ? 'Votre caisse est déjà ouverte aujourd’hui.' : 'Erreur : ${res.error}',
-      );
+      return toast(context, res.code == '23505' ? 'Votre caisse est déjà ouverte aujourd’hui.' : '${res.error}');
     }
     _ouverture.clear();
     toast(context, 'Caisse ouverte${savedSuffix(res.offline)}');
@@ -185,7 +182,7 @@ class _CaissePageState extends State<CaissePage> with AutoRafraichi {
           ],
         ),
         const SizedBox(height: 18),
-        if (error != null) Text('Erreur : $error', style: const TextStyle(color: Elk.crit)),
+        if (error != null) Text('$error', style: const TextStyle(color: Elk.crit)),
         if (loading)
           const Padding(
             padding: EdgeInsets.all(30),
@@ -473,7 +470,7 @@ class _MouvementDialogState extends State<_MouvementDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     Navigator.pop(context, res);
   }
@@ -571,7 +568,7 @@ class _FermerDialogState extends State<_FermerDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     Navigator.pop(context, res);
   }

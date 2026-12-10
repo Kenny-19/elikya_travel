@@ -100,7 +100,7 @@ Elikya.registerModule({
 
     async function loadSessions(keepId){
       var res = await store.select('caisse_sessions', { embed:['users(nom)'], order:['jour', false], limit:60 });
-      if(res.error){ h.toast('Erreur : '+res.error.message); sessions=[]; }
+      if(res.error){ h.toast(res.error.message); sessions=[]; }
       else sessions = res.data||[];
       var sel = $('#sessSel');
       if(!sessions.length){
@@ -126,7 +126,7 @@ Elikya.registerModule({
       }
       rows.innerHTML = h.loadingRow(6);
       var res = await store.select('mouvements_caisse', { embed:['devises(code)'], eq:{ session_id:current.id }, order:['cree_le', false] });
-      if(res.error){ rows.innerHTML = '<tr><td colspan="6" style="padding:22px;text-align:center;color:var(--crit)">Erreur : '+esc(res.error.message)+'</td></tr>'; return; }
+      if(res.error){ rows.innerHTML = '<tr><td colspan="6" style="padding:22px;text-align:center;color:var(--crit)">'+esc(res.error.message)+'</td></tr>'; return; }
       var data = res.data||[];
       var tin=0, tout=0;
       data.forEach(function(m){ var v=toUsd(m.montant,m.devise_id); if(m.sens==='entree') tin+=v; else tout+=v; });
@@ -205,7 +205,7 @@ Elikya.registerModule({
       var res = await store.insert('caisse_sessions', { jour: jour, solde_ouverture: solde, agent_id: agentId, statut: 'ouverte' });
       btn.disabled=false; btn.textContent='Ouvrir';
       if(res.error){
-        h.toast(res.error.code==='23505' ? 'Une session existe déjà pour ce jour et cet agent' : 'Erreur : '+res.error.message);
+        h.toast(res.error.code==='23505' ? 'Une session existe déjà pour ce jour et cet agent' : res.error.message);
         return;
       }
       h.toast('Session ouverte'+h.saved(res));
@@ -231,7 +231,7 @@ Elikya.registerModule({
       };
       var res = await store.insert('mouvements_caisse', payload);
       btn.disabled=false; btn.textContent='Enregistrer';
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast((payload.sens==='entree'?'Entrée':'Sortie')+' enregistrée'+h.saved(res));
       $('#mForm').reset(); $('#formCard').classList.add('hidden');
       loadMouvements();
@@ -245,7 +245,7 @@ Elikya.registerModule({
       var btn=$('#cSave'); btn.disabled=true; btn.textContent='Clôture…';
       var res = await store.update('caisse_sessions', current.id, { solde_cloture: compte, statut: 'cloturee' });
       btn.disabled=false; btn.textContent='Clôturer';
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast('Session clôturée'+h.saved(res));
       $('#closeCard').classList.add('hidden');
       loadSessions(current.id);

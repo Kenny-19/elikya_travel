@@ -67,7 +67,7 @@ Elikya.registerModule({
       ]);
       if(!$('#liste')) return;
       var err = r.filter(function(x){ return x.error; })[0];
-      if(err) h.toast('Erreur : '+err.error.message);
+      if(err) h.toast(err.error.message);
       dossiers = r[0].data||[]; paiements = r[1].data||[]; clients = r[2].data||[]; devises = r[3].data||[];
       $('#fClient').innerHTML = clients.map(function(c){ return '<option value="'+c.id+'">'+esc(c.nom)+'</option>'; }).join('');
       $('#fDevise').innerHTML = $('#eDevise').innerHTML = devises.map(function(d){ return '<option value="'+d.id+'">'+esc(d.code)+'</option>'; }).join('');
@@ -139,7 +139,7 @@ Elikya.registerModule({
         montant:parseFloat(String($('#fMontant').value).replace(',', '.')) || 0, devise_id:parseInt($('#fDevise').value, 10),
         statut:$('#fStatut').value, agent_id:(Elikya.profile && Elikya.profile.user_id) || null
       });
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast('Dossier '+res.data.ref+' enregistré'+h.saved(res)); $('#dForm').reset(); $('#formCard').classList.add('hidden'); load();
     });
 
@@ -158,7 +158,7 @@ Elikya.registerModule({
       if(!(m > 0)){ h.toast('Montant invalide'); return; }
       var res = await store.insert('paiements', { source_type:'dossier', source_id:encaisserId, mode:$('#eMode').value, montant:m,
         devise_id:parseInt($('#eDevise').value, 10), reference:$('#eRef').value.trim() || null, recu_par:(Elikya.profile && Elikya.profile.user_id) || null });
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast('Paiement enregistré'+h.saved(res)); $('#encCard').classList.add('hidden'); load();
     });
 

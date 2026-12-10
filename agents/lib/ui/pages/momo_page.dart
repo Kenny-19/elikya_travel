@@ -116,7 +116,7 @@ class _MomoPageState extends State<MomoPage> with AutoRafraichi {
       context,
       res.ok
           ? (statut == 'reussi' ? 'Opération confirmée ✓' : 'Opération marquée en échec') + savedSuffix(res.offline)
-          : 'Erreur : ${res.error}',
+          : '${res.error}',
     );
     _load();
   }
@@ -204,7 +204,7 @@ class _MomoPageState extends State<MomoPage> with AutoRafraichi {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text('Erreur : $error', style: const TextStyle(color: Elk.crit)),
+            child: Text('$error', style: const TextStyle(color: Elk.crit)),
           ),
         if (attente.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -410,7 +410,7 @@ class _OperationDialogState extends State<_OperationDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     Navigator.pop(context, res);
   }
@@ -519,7 +519,7 @@ class _ReleveDialogState extends State<_ReleveDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     Navigator.pop(context, res);
   }

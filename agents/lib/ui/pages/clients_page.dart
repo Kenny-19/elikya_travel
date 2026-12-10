@@ -212,7 +212,7 @@ class _ClientsPageState extends State<ClientsPage> with AutoRafraichi {
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text('Erreur : $error', style: const TextStyle(color: Elk.crit)),
+            child: Text('$error', style: const TextStyle(color: Elk.crit)),
           ),
         if (loading)
           const Padding(
@@ -357,7 +357,7 @@ class _ClientDialogState extends State<_ClientDialog> {
     if (!mounted) return;
     if (!res.ok) {
       setState(() => busy = false);
-      return toast(context, 'Erreur : ${res.error}');
+      return toast(context, '${res.error}');
     }
     Navigator.pop(context, res);
   }

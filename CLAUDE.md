@@ -138,6 +138,9 @@ Voir `docs/roadmap.md`. Rôles ✅, app agents Flutter complète (Voyage, Caisse
   Règles : mots simples, un gros bouton d’action, choix en pastilles plutôt que listes, pas de hauteur fixe
   qui coupe le texte (zoom Windows), statut toujours écrit.
 - Briques communes dans `agents/lib/ui/widgets.dart` (PageHeader, Kpi, TableCard, AmountField, dropdown, toast).
+- **Jamais de message technique à l’écran** : les erreurs de la base sont traduites une seule fois (`lib/data/erreurs.dart` → `messageClair` ;
+  site : `clair()` dans `data.js`, le code est gardé, le détail part dans la console). Session expirée (jeton refusé) :
+  retour calme à l’écran de connexion (`DataService.sessionExpiree` / événement `elikya:session-expiree`), saisies gardées en attente.
 - **Données : toujours via `DataService`** (`agents/lib/data/data_service.dart`), jamais Supabase directement.
   Messages de saisie : `savedSuffix(res.offline)` ajoute « hors ligne, sera synchronisé ».
 - `flutter analyze` et `flutter test` doivent passer (faux Supabase : `agents/test/fake_remote.dart`).

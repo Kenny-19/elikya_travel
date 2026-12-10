@@ -86,7 +86,12 @@ class _FenetreMiseAJourState extends State<FenetreMiseAJour> {
       if (mounted) {
         setState(() {
           etape = 'erreur';
-          erreur = '$e'.replaceFirst('Exception: ', '');
+          // nos propres messages sont déjà en français ; le reste (réseau…) reste dans le journal
+          final t = '$e'.replaceFirst('Exception: ', '');
+          debugPrint('Mise à jour : $e');
+          erreur = t.startsWith('le fichier') || t.startsWith('téléchargement')
+              ? t
+              : 'le téléchargement n’a pas abouti';
         });
       }
     }

@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import 'erreurs.dart';
 import 'local_db.dart';
 import 'remote.dart';
 import 'tables.dart';
@@ -40,6 +41,10 @@ class DataService {
   final int warmLimit;
 
   final status = ValueNotifier(const NetStatus(online: true));
+
+  /// Passe à true quand la session de connexion n'est plus valable : l'écran de connexion
+  /// réapparaît (auth_gate.dart). Les saisies faites entre-temps restent en attente sur le poste.
+  final sessionExpiree = ValueNotifier(false);
   Timer? _probe;
   bool _syncing = false;
   final _uuid = const Uuid();
@@ -90,7 +95,7 @@ class DataService {
         await _cache(table, rows);
         return DataResult(rows);
       } on RemoteError catch (e) {
-        return DataResult(const [], error: e.message, code: e.code);
+        if (!_session(e)) return DataResult(const [], error: _clair(e), code: e.code);
       } on RemoteNetworkError {
         goOffline();
       }
@@ -173,7 +178,8 @@ class DataService {
         await _cache(table, [saved]);
         return DataResult(saved);
       } on RemoteError catch (e) {
-        return DataResult(null, error: e.message, code: e.code);
+        // session expirée : la saisie est gardée sur le poste et partira après la reconnexion
+        if (!_session(e)) return DataResult(null, error: _clair(e), code: e.code);
       } on RemoteNetworkError {
         goOffline();
       }
@@ -192,7 +198,7 @@ class DataService {
         if (saved != null) await _cache(table, [saved]);
         return DataResult(saved);
       } on RemoteError catch (e) {
-        return DataResult(null, error: e.message, code: e.code);
+        if (!_session(e)) return DataResult(null, error: _clair(e), code: e.code);
       } on RemoteNetworkError {
         goOffline();
       }
@@ -227,6 +233,7 @@ class DataService {
           goOffline();
           break;
         } on RemoteError catch (e) {
+          if (_session(e)) break; // on garde tout en attente jusqu'à la reconnexion
           // refusé (doublon, droits…) : mis de côté et retiré de la copie locale
           await local.markFailed(it, e.message, e.code);
           if (it.op == 'insert') await local.deleteRow(it.tbl, it.rowId);
@@ -255,8 +262,23 @@ class DataService {
     } on RemoteNetworkError {
       goOffline();
     } on RemoteError catch (e) {
+      if (_session(e)) return;
       debugPrint('Nouveau départ : vérification impossible (${e.message})');
     }
+  }
+
+  /// Session plus valable ? → on le signale (retour à la connexion) au lieu d'afficher une erreur.
+  bool _session(RemoteError e) {
+    if (!estSessionExpiree(e.code, e.message)) return false;
+    debugPrint('Session expirée : ${e.message}');
+    sessionExpiree.value = true;
+    return true;
+  }
+
+  /// Message clair pour l'agent ; le détail technique reste dans le journal.
+  String _clair(RemoteError e) {
+    debugPrint('Erreur base en ligne [${e.code}] ${e.message}');
+    return messageClair(e.code, e.message);
   }
 
   /// Les ids "serial" (devises, momo_comptes…) sont des entiers côté Supabase.

@@ -188,7 +188,7 @@ Elikya.registerModule({
         sv.disabled = true;
         var res = await store.update('roles', role.id, { permissions:perms });
         sv.disabled = false;
-        if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+        if(res.error){ h.toast(res.error.message); return; }
         h.toast('Droits du rôle « '+role.nom+' » enregistrés ✓'); load();
       }
     });

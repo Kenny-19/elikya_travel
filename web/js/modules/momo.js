@@ -81,7 +81,7 @@ Elikya.registerModule({
     async function loadComptes(){
       var res = await store.select('momo_comptes', { order:['id'] });
       var box = $('#comptes');
-      if(res.error){ box.innerHTML = '<div class="card" style="color:var(--crit)">Erreur : '+esc(res.error.message)+'</div>'; return; }
+      if(res.error){ box.innerHTML = '<div class="card" style="color:var(--crit)">'+esc(res.error.message)+'</div>'; return; }
       comptes = res.data||[];
       var total = comptes.reduce(function(s,c){return s+Number(c.solde||0);},0);
       box.innerHTML = comptes.map(function(c){
@@ -106,7 +106,7 @@ Elikya.registerModule({
       if($('#oSel').value) o.eq.compte_id = parseInt($('#oSel').value,10);
       if($('#tSel').value) o.eq.type = $('#tSel').value;
       var res = await store.select('momo_transactions', o);
-      if(res.error){ rows.innerHTML = '<tr><td colspan="7" style="padding:22px;text-align:center;color:var(--crit)">Erreur : '+esc(res.error.message)+'</td></tr>'; return; }
+      if(res.error){ rows.innerHTML = '<tr><td colspan="7" style="padding:22px;text-align:center;color:var(--crit)">'+esc(res.error.message)+'</td></tr>'; return; }
       var data = res.data||[];
       if(!data.length){
         rows.innerHTML = '<tr><td colspan="7" style="padding:26px;text-align:center;color:var(--muted)">Aucune transaction sur cette période.</td></tr>';
@@ -164,7 +164,7 @@ Elikya.registerModule({
       var btn=$('#sSave'); btn.disabled=true; btn.textContent='Mise à jour…';
       var res = await store.update('momo_comptes', editCompte.id, { solde: v });
       btn.disabled=false; btn.textContent='Mettre à jour';
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast('Solde '+(OPS[editCompte.operateur]||'')+' mis à jour'+h.saved(res));
       soldeCard.classList.add('hidden');
       loadComptes();
@@ -174,7 +174,7 @@ Elikya.registerModule({
       var s = e.target.closest('[data-statut]'); if(!s) return;
       s.disabled = true;
       var res = await store.update('momo_transactions', s.dataset.statut, { statut: s.value });
-      if(res.error){ h.toast('Erreur : '+res.error.message); s.disabled=false; return; }
+      if(res.error){ h.toast(res.error.message); s.disabled=false; return; }
       h.toast('Statut mis à jour'+h.saved(res));
       loadTransactions();
     });
@@ -197,7 +197,7 @@ Elikya.registerModule({
       };
       var res = await store.insert('momo_transactions', payload);
       btn.disabled=false; btn.textContent='Enregistrer';
-      if(res.error){ h.toast('Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.message); return; }
       h.toast((TYPES[payload.type]||'Transaction')+' enregistré'+h.saved(res));
       $('#tForm').reset(); formCard.classList.add('hidden');
       loadTransactions();

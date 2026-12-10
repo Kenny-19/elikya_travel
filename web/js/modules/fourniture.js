@@ -62,7 +62,7 @@ Elikya.registerModule({
         store.select('clients', { order:['nom'] })
       ]);
       var err = r.filter(function(x){ return x.error; })[0];
-      if(err) h.toast('Erreur : '+err.error.message);
+      if(err) h.toast(err.error.message);
       produits = (r[0].data||[]).filter(function(p){ return p.actif !== false; });
       commandes = r[1].data||[]; lignes = r[2].data||[]; clients = r[3].data||[];
       $('#cClient').innerHTML = clients.map(function(c){ return '<option value="'+c.id+'">'+esc(c.nom)+'</option>'; }).join('');
@@ -148,7 +148,7 @@ Elikya.registerModule({
       var btn = $('#pSave'); btn.disabled = true; btn.textContent = 'Enregistrement…';
       var res = editId ? await store.update('produits', editId, row) : await store.insert('produits', Object.assign({ ref:ref }, row));
       btn.disabled = false; btn.textContent = 'Enregistrer';
-      if(res.error){ h.toast(res.error.code === '23505' ? 'Cette référence existe déjà' : 'Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.code === '23505' ? 'Cette référence existe déjà' : res.error.message); return; }
       h.toast('Produit '+(editId ? $('#pRef').value : ref)+' enregistré'+h.saved(res));
       $('#pCard').classList.add('hidden');
       load();
@@ -206,10 +206,10 @@ Elikya.registerModule({
       var btn = $('#cSave'); btn.disabled = true; btn.textContent = 'Enregistrement…';
       var ref = 'CMD-'+String(Date.now()).slice(7);
       var cmd = await store.insert('commandes', { ref:ref, client_id:$('#cClient').value, statut:$('#cStatut').value, total:recalc() });
-      if(cmd.error){ btn.disabled = false; btn.textContent = 'Enregistrer'; h.toast('Erreur : '+cmd.error.message); return; }
+      if(cmd.error){ btn.disabled = false; btn.textContent = 'Enregistrer'; h.toast(cmd.error.message); return; }
       for(var i = 0; i < ls.length; i++){
         var r = await store.insert('commande_lignes', { commande_id:cmd.data.id, produit_id:ls[i].produit_id, quantite:ls[i].quantite, prix_unitaire:ls[i].prix });
-        if(r.error) h.toast('Ligne non enregistrée : '+r.error.message);
+        if(r.error) h.toast('Un produit de la commande n’a pas été enregistré : '+r.error.message);
       }
       btn.disabled = false; btn.textContent = 'Enregistrer';
       h.toast('Commande '+ref+' enregistrée'+h.saved(cmd));
@@ -233,7 +233,7 @@ Elikya.registerModule({
       var s = e.target.closest('[data-statut]'); if(!s) return;
       s.disabled = true;
       var res = await store.update('commandes', s.dataset.statut, { statut:s.value });
-      if(res.error){ h.toast('Erreur : '+res.error.message); s.disabled = false; return; }
+      if(res.error){ h.toast(res.error.message); s.disabled = false; return; }
       h.toast('Statut : '+STATUTS[s.value][0]+h.saved(res));
       load();
     });

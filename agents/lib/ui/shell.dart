@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/data_service.dart';
+import '../data/erreurs.dart';
 import '../data/mise_a_jour.dart';
 import '../profile.dart';
 import 'mise_a_jour_ui.dart';
@@ -205,6 +206,23 @@ class NetBanner extends StatelessWidget {
   const NetBanner({super.key, required this.data});
   final DataService data;
 
+  static const _noms = {
+    'dossiers': 'Dossier voyage',
+    'paiements': 'Paiement',
+    'mouvements_caisse': 'Mouvement de caisse',
+    'caisse_sessions': 'Caisse du jour',
+    'momo_transactions': 'Opération mobile money',
+    'momo_comptes': 'Solde opérateur',
+    'commandes': 'Commande',
+    'commande_lignes': 'Produit d’une commande',
+    'produits': 'Produit',
+    'clients': 'Client',
+    'locations': 'Location',
+    'vehicules': 'Véhicule',
+  };
+  static String _nomSaisie(String tbl, String op) =>
+      '${_noms[tbl] ?? 'Saisie'}${op == 'insert' ? '' : ' (modification)'}';
+
   Future<void> _showFailed(BuildContext context) async {
     final items = await data.local.failed();
     if (!context.mounted) return;
@@ -220,8 +238,8 @@ class NetBanner extends StatelessWidget {
               for (final it in items)
                 ListTile(
                   dense: true,
-                  title: Text('${it.tbl} · ${it.op} · ${it.at.toLocal().toString().substring(0, 16)}'),
-                  subtitle: Text(it.error),
+                  title: Text('${_nomSaisie(it.tbl, it.op)} · ${it.at.toLocal().toString().substring(0, 16)}'),
+                  subtitle: Text(messageClair(it.code, it.error)),
                 ),
             ],
           ),

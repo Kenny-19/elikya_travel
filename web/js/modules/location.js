@@ -63,7 +63,7 @@ Elikya.registerModule({
       ]);
       if(!$('#cartes')) return;
       var err = r.filter(function(x){ return x.error; })[0];
-      if(err) h.toast('Erreur : '+err.error.message);
+      if(err) h.toast(err.error.message);
       vehicules = (r[0].data||[]).filter(function(v){ return v.actif !== false; });
       locations = r[1].data||[]; clients = r[2].data||[]; devises = r[3].data||[];
       draw();
@@ -150,7 +150,7 @@ Elikya.registerModule({
         montant:parseFloat(String($('#lMontant').value).replace(',', '.')) || 0, devise_id:usdId, statut: departAujourdhui ? 'en_cours' : 'reservee',
         agent_id:(Elikya.profile && Elikya.profile.user_id) || null
       });
-      if(res.error){ h.toast(/chevauchement/.test(res.error.message) ? 'Ce véhicule vient d’être réservé sur ces dates.' : 'Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.code === '23P01' ? 'Ce véhicule vient d’être réservé sur ces dates.' : res.error.message); return; }
       h.toast('Location '+res.data.ref+' enregistrée'+h.saved(res)); $('#lCard').classList.add('hidden'); load();
     });
 
@@ -162,7 +162,7 @@ Elikya.registerModule({
       var res = await store.insert('vehicules', { immatriculation:immat, marque:$('#vMarque').value.trim(), modele:$('#vModele').value.trim() || null,
         places:parseInt($('#vPlaces').value, 10) || 5, carburant:$('#vCarb').value, tarif_jour:parseFloat($('#vTarif').value.replace(',', '.')) || 0,
         tarif_chauffeur_jour:parseFloat($('#vChauf').value.replace(',', '.')) || 0, statut:'disponible' });
-      if(res.error){ h.toast(res.error.code === '23505' ? 'Ce véhicule existe déjà' : 'Erreur : '+res.error.message); return; }
+      if(res.error){ h.toast(res.error.code === '23505' ? 'Ce véhicule existe déjà' : res.error.message); return; }
       h.toast('Véhicule ajouté'+h.saved(res)); $('#vForm').reset(); $('#vCard').classList.add('hidden'); load();
     });
 
@@ -179,7 +179,7 @@ Elikya.registerModule({
       var msg = { en_cours:'Clés remises — location en cours', terminee:'Véhicule rendu — location terminée', annulee:'Location annulée' }[a.dataset.act];
       a.disabled = true;
       var res = await store.update('locations', a.dataset.id, { statut:a.dataset.act });
-      h.toast(res.error ? 'Erreur : '+res.error.message : msg+h.saved(res)); load();
+      h.toast(res.error ? res.error.message : msg+h.saved(res)); load();
     });
 
     await load();

@@ -110,6 +110,30 @@
     var m = String((err && (err.message || err.details)) || err);
     return err.code === 'ETIMEOUT' || /failed to fetch|fetch failed|networkerror|network request|load failed|timeout/i.test(m);
   }
+  // ---- erreurs en français simple (jamais de message technique à l'écran ; détail dans la console) ----
+  function sessionExpiree(e){
+    var c = String(e && e.code || ''), m = String(e && e.message || '').toLowerCase();
+    return c === 'PGRST301' || c === 'PGRST303' || /refresh token|jwt expired|invalid jwt|session not found|auth session missing/.test(m);
+  }
+  function messageClair(e){
+    var c = String(e && e.code || ''), m = String(e && e.message || '').toLowerCase();
+    if(sessionExpiree(e)) return 'Votre session a expiré. Reconnectez-vous.';
+    if(c === '23505') return 'Cette information existe déjà.';
+    if(c === '23P01') return 'Ce n’est pas possible : c’est déjà pris sur ces dates.';
+    if(c === '23503') return 'Ce n’est pas possible : cette information est liée à autre chose.';
+    if(c === '23502') return 'Il manque une information obligatoire.';
+    if(c === '23514' || c === '22P02' || c === '22003') return 'Une valeur n’est pas acceptée. Vérifiez la saisie.';
+    if(c === '42501' || /row-level security|permission denied/.test(m)) return 'Vous n’avez pas le droit de faire cette opération.';
+    return 'Une erreur est survenue. Réessayez dans un instant.';
+  }
+  // garde le code (les modules s'en servent, ex. 23505), remplace le message par une phrase claire
+  function clair(e){
+    if(!e) return null;
+    console.warn('Elikya — base en ligne :', e.code || '', e.message || e);
+    if(sessionExpiree(e)) window.dispatchEvent(new CustomEvent('elikya:session-expiree'));
+    return { code: e.code || '', message: messageClair(e), technique: e.message || String(e) };
+  }
+
   // exécute une requête supabase ; { net:true } si Supabase est injoignable
   function run(builder){
     var timer;
@@ -168,7 +192,7 @@
       if(!r.net){
         if(!r.error) cache(table, r.data||[]);
         var rows = r.data || [];
-        return { data: o.single ? (rows[0]||null) : rows, error: r.error||null, offline:false };
+        return { data: o.single ? (rows[0]||null) : rows, error: clair(r.error), offline:false };
       }
       goOffline();
     }
@@ -232,7 +256,7 @@
       if(!r.net){
         var saved = (r.data && r.data[0]) || null;
         if(!r.error && saved) cache(table, [saved]);
-        return { data: r.error ? null : (saved || row), error: r.error||null, offline:false };
+        return { data: r.error ? null : (saved || row), error: clair(r.error), offline:false };
       }
       goOffline();
     }
@@ -250,7 +274,7 @@
       if(!r.net){
         var saved = (r.data && r.data[0]) || null;
         if(!r.error && saved) cache(table, [saved]);
-        return { data:saved, error:r.error||null, offline:false };
+        return { data:saved, error:clair(r.error), offline:false };
       }
       goOffline();
     }
@@ -283,9 +307,10 @@
           : E.db.from(it.table).update(it.patch).eq(k, it.id);
         var r = await run(b);
         if(r.net){ goOffline(); break; }
+        if(r.error && sessionExpiree(r.error)){ clair(r.error); break; }   // on garde tout en attente jusqu'à la reconnexion
         if(r.error){
           // refusé par la base (contrainte…) : on le met de côté pour que quelqu'un le voie
-          var f = Object.assign({}, it, { error:r.error.message, code:r.error.code||'' }); delete f.seq;
+          var f = Object.assign({}, it, { error:messageClair(r.error), code:r.error.code||'', technique:r.error.message }); delete f.seq;
           await addOne('failed', f);
           if(it.op === 'insert') await delOne(it.table, it.row[k]).catch(function(){});
         }

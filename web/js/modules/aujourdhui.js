@@ -157,7 +157,7 @@ Elikya.registerModule({
       renderFil();
 
       $('#maj').textContent = 'Mis à jour à '+heure(new Date().toISOString());
-      if(err) h.toast('Attention : '+err.error.message);
+      if(err) h.toast(err.error.message);
     }
 
     $('#chips').addEventListener('click', function(e){
