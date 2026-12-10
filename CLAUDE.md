@@ -111,8 +111,9 @@ formulaire à lignes multiples, `dashboard.js` / `rapports.js` les calculs (`sta
 - **Tout est dynamique — temps réel** : chiffres calculés par la base (déclencheurs) ; la base PRÉVIENT des changements
   (Supabase Realtime, `db/realtime.sql`, canal `elikya-changements`) et l’écran ouvert se relit ~0,7 s après, sans sablier ;
   relecture de secours toutes les 3 min — app : `Remote.changements()` écouté par `shell.dart` → `Rafraichir.tick` ;
-  app : `Rafraichir.tick` + mixin `AutoRafraichi` (`navigation.dart`, `_load(silencieux: true)`, rien si une fenêtre est ouverte) ;
-  site : minuterie dans `app.js` (`root.rafraichir` ou bouton `#refreshBtn` du module ; rien si onglet caché / saisie en cours).
+  pages : mixin `AutoRafraichi` (`navigation.dart`, `_load(silencieux: true)`, rien si une fenêtre est ouverte) ;
+  site : `ecouterTempsReel()` + `relirePage()` dans `app.js` (`root.rafraichir` ou bouton `#refreshBtn` du module ;
+  onglet caché → relecture au retour ; rien pendant une saisie).
 - **Site = lecture seule** (`Elikya.readOnly`) : tout bouton / formulaire de saisie d'un module du site porte `data-ecriture` (masqué).
 - **Super admin** (`Elikya.superAdmin`, permission `admin`, un seul compte) : entrée cachée `#admin`
   (Ctrl+Maj+A ; module `admin.js` avec `hidden:true` + `superAdmin:true`), saisie réactivée.
