@@ -25,14 +25,23 @@ class _ShellState extends State<Shell> {
   late final List<ModuleDef> allowed = modules.where((m) => m.visiblePour(widget.profile)).toList();
   int index = 0;
   int reload = 0; // incrémenté à la resynchronisation → la page relit la base en ligne
-  Timer? _horloge, _majTimer; // mise à jour automatique des écrans toutes les 30 s (navigation.dart : Rafraichir)
+  Timer? _horloge, _majTimer, _attente;
+  StreamSubscription<String>?
+  _tempsReel; // mise à jour automatique des écrans toutes les 30 s (navigation.dart : Rafraichir)
 
   @override
   void initState() {
     super.initState();
     widget.data.status.addListener(_onStatus);
     Navigation.demande.addListener(_onNavigation);
-    _horloge = Timer.periodic(const Duration(seconds: 30), (_) => Rafraichir.tick.value++);
+    // Temps réel : la base prévient (db/realtime.sql) → l'écran ouvert se relit sans sablier.
+    // Plusieurs changements rapprochés = une seule relecture (attente de 0,7 s).
+    _tempsReel = widget.data.remote.changements().listen((_) {
+      _attente?.cancel();
+      _attente = Timer(const Duration(milliseconds: 700), () => Rafraichir.tick.value++);
+    }, onError: (_) {});
+    // secours si la connexion temps réel tombe (internet instable) : relecture toutes les 3 minutes
+    _horloge = Timer.periodic(const Duration(minutes: 3), (_) => Rafraichir.tick.value++);
     // mise à jour à distance : vérifier au démarrage puis toutes les 3 heures
     final maj = MiseAJour.instance;
     if (maj != null) {
@@ -44,6 +53,8 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     _horloge?.cancel();
+    _attente?.cancel();
+    _tempsReel?.cancel();
     _majTimer?.cancel();
     widget.data.status.removeListener(_onStatus);
     Navigation.demande.removeListener(_onNavigation);

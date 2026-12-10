@@ -15,6 +15,10 @@ la numérotation EG001-MM-AAAA et les cases (vides) des coordonnées imprimées 
 Les remplir ensuite dans **Mise en route → 6. Coordonnées sur les factures** (adresse, e-mail, téléphones, banque,
 numéro de compte) : ces informations ne sont jamais écrites dans le code, le dépôt GitHub étant public.
 
+## 1 ter. Temps réel — `db/realtime.sql`
+Supabase → SQL Editor → coller tout le fichier → Run (affiche la liste des tables suivies). La base prévient alors
+l’app et le site à chaque saisie : tout s’actualise en ~1 seconde, sans relire la base en boucle.
+
 ## 2. Vider les données de test — `db/nettoyage_prod.sql`
 Supabase → SQL Editor → coller tout le fichier → Run. **Irréversible.**
 Efface dossiers, paiements, caisses, mobile money, commandes, locations, clients, produits, véhicules ;

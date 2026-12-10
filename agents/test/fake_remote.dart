@@ -1,9 +1,18 @@
 // Faux Supabase en mémoire, partagé par les tests.
+import 'dart:async';
+
 import 'package:elikya_agents/data/local_db.dart';
 import 'package:elikya_agents/data/remote.dart';
 import 'package:elikya_agents/data/tables.dart';
 
 class FakeRemote implements Remote {
+  final _chg = StreamController<String>.broadcast();
+  @override
+  Stream<String> changements() => _chg.stream;
+
+  /// Imite Supabase Realtime : « la table [t] a changé sur un autre poste ».
+  void signaler(String t) => _chg.add(t);
+
   bool net = true;
   bool sessionMorte = false; // imite « Invalid Refresh Token » de Supabase
   final server = <String, List<JsonRow>>{

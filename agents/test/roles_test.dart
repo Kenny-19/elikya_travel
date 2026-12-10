@@ -102,4 +102,20 @@ void main() {
     expect(find.text('Ouvrir ma caisse'), findsOneWidget);
     await data.local.close();
   });
+  testWidgets('temps réel : une saisie faite sur un autre poste apparaît en ~1 s, sans clic', (t) async {
+    final data = await pumpShell(t, _p('Agent Mobile Money', {'momo': true, 'caisse': true}));
+    await t.tap(find.text('Mobile Money'));
+    await t.pumpAndSettle();
+    final remote = data.remote as FakeRemote;
+    final solde = remote.server['momo_comptes']!.first['solde'] as num;
+    expect(find.text(Elk.money(solde, 'USD')), findsOneWidget);
+
+    remote.server['momo_comptes']!.first['solde'] = 777; // un collègue, sur un autre poste
+    remote.signaler('momo_comptes'); // Supabase Realtime prévient
+    remote.signaler('momo_transactions'); // plusieurs signaux rapprochés = une seule relecture
+    await t.pump(const Duration(milliseconds: 800));
+    await t.pumpAndSettle();
+    expect(find.text(Elk.money(777, 'USD')), findsOneWidget);
+    await data.local.close();
+  });
 }

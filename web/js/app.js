@@ -95,19 +95,36 @@
     if(id && id !== current && Elikya.user) route(id);
   });
 
-  // ----- Mise à jour automatique : la page affichée relit la base toutes les 30 secondes -----
-  // (pas quand l’onglet est caché, ni pendant une saisie, ni menu ouvert ; jamais sur #admin)
-  setInterval(function(){
-    if(document.hidden || !current || current === 'admin' || !Elikya.user) return;
+  // ----- Temps réel : la base PRÉVIENT (db/realtime.sql) → la page affichée se relit toute seule -----
+  // Plusieurs changements rapprochés = une seule relecture. Pas de relecture quand l'onglet est caché
+  // (elle se fait au retour sur l'onglet), pendant une saisie, menu ouvert, ni sur #admin.
+  // Secours : relecture toutes les 3 minutes si la connexion temps réel tombe.
+  var aRelire = false, attente = null;
+  function relirePage(){
+    if(!current || current === 'admin' || !Elikya.user) return;
+    if(document.hidden){ aRelire = true; return; }
     if(document.body.classList.contains('menu-ouvert')) return;
     var ae = document.activeElement;
     if(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
     var root = document.getElementById('moduleRoot');
     var formOuvert = Array.prototype.some.call(root.querySelectorAll('form'), function(f){ return f.offsetParent !== null; });
     if(formOuvert) return;
+    aRelire = false;
     if(typeof root.rafraichir === 'function') root.rafraichir();
     else { var b = root.querySelector('#refreshBtn'); if(b) b.click(); }
-  }, 30000);
+  }
+  function changementRecu(){ clearTimeout(attente); attente = setTimeout(relirePage, 700); }
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden && aRelire) relirePage(); });
+  setInterval(relirePage, 180000);
+  var canal = null;
+  function ecouterTempsReel(){
+    if(canal || !Elikya.db || !Elikya.db.channel) return;
+    try{
+      canal = Elikya.db.channel('elikya-changements')
+        .on('postgres_changes', { event:'*', schema:'public' }, changementRecu)
+        .subscribe();
+    }catch(e){ console.warn('Temps réel indisponible', e); canal = null; }
+  }
 
   // ----- Entrée cachée du super admin -----
   // Ctrl+Maj+A, ou 5 clics rapides sur le logo de la barre latérale, ou l'adresse …/#admin.
@@ -270,6 +287,7 @@
     route(start);
     // envoie ce qui attend sur le poste, puis rafraîchit la copie locale en arrière-plan
     Elikya.data.sync().then(Elikya.data.warmup);
+    ecouterTempsReel();
   }
 
   boot();

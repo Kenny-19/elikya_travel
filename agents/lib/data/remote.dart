@@ -50,12 +50,39 @@ abstract class Remote {
   Future<JsonRow?> update(String table, String key, Object id, JsonRow patch);
   Future<dynamic> rpc(String fn);
   Future<void> ping();
+
+  /// Temps réel : nom de la table à chaque changement fait par n'importe quel poste (db/realtime.sql).
+  Stream<String> changements();
 }
 
 class SupabaseRemote implements Remote {
   SupabaseRemote(this.client, {this.timeout = const Duration(seconds: 8)});
   final SupabaseClient client;
   final Duration timeout;
+
+  StreamController<String>? _chg;
+  RealtimeChannel? _canal;
+
+  @override
+  Stream<String> changements() {
+    _chg ??= StreamController<String>.broadcast(onListen: _abonner, onCancel: _desabonner);
+    return _chg!.stream;
+  }
+
+  // un seul canal pour tout le schéma ; la RLS filtre ce que chacun reçoit.
+  // Reconnexion et renouvellement du jeton : gérés par le client Supabase.
+  void _abonner() {
+    _canal = client
+        .channel('elikya-changements')
+        .onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', callback: (p) => _chg?.add(p.table))
+        .subscribe();
+  }
+
+  void _desabonner() {
+    final c = _canal;
+    _canal = null;
+    if (c != null) client.removeChannel(c);
+  }
 
   Future<T> _run<T>(Future<T> Function() f) async {
     try {

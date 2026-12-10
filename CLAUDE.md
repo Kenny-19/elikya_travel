@@ -39,6 +39,7 @@ db/location.sql         # location de véhicules : tables vehicules + locations,
 db/momo_soldes.sql      # mobile money : le solde des opérateurs suit les opérations réussies (déclencheur)
 db/stock_auto.sql       # fourniture : le stock baisse tout seul quand une commande passe « livrée » (déclencheur)
 db/factures.sql         # FACTURES : table + numéro EG001-MM-AAAA donné par la base (déclencheur), TVA 16 % calculée, coordonnées dans parametres
+db/realtime.sql         # TEMPS RÉEL : tables ajoutées à la publication supabase_realtime (la base prévient les applis)
 db/nettoyage_prod.sql   # MISE EN PROD : vide les données de test + signal « nouveau départ » (parametres.donnees_version) — cf. docs/mise-en-production.md
 db/voyage.sql           # voyage complété : dates, détails par service, étapes visa, encaissements (paiements)
 supabase/functions/admin-comptes/ # Edge Function : création / gestion des comptes (super admin seul)
@@ -64,7 +65,7 @@ docs/                   # architecture.md, roadmap.md, mise-en-production.md, Gu
 ```
 
 ## Comment lancer (dev)
-1. Appliquer dans Supabase (SQL Editor → Run), dans l'ordre : `db/schema.sql`, `db/roles.sql`, `db/location.sql`, `db/voyage.sql`, `db/momo_soldes.sql`, `db/stock_auto.sql`, `db/factures.sql`, puis `db/superadmin.sql`.
+1. Appliquer dans Supabase (SQL Editor → Run), dans l'ordre : `db/schema.sql`, `db/roles.sql`, `db/location.sql`, `db/voyage.sql`, `db/momo_soldes.sql`, `db/stock_auto.sql`, `db/factures.sql`, `db/realtime.sql`, puis `db/superadmin.sql`.
 2. Créer un utilisateur : Supabase → Authentication → Users → Add user (Auto Confirm), avec le
    **même e-mail** qu'une fiche `users` (ex. `dg@elikyagroup.cd` pour le site), puis relancer `db/roles.sql`.
 3. `cp web/config.example.js web/config.js` puis coller la **clé anon** (Settings → API).
@@ -107,7 +108,9 @@ formulaire à lignes multiples, `dashboard.js` / `rapports.js` les calculs (`sta
 - **Suivi only** : ne pas introduire de logique de paiement/compensation d'argent.
 - **Site = vue globale, sur téléphone ET ordinateur** : page d’accueil « Aujourd’hui » (`aujourdhui.js`). Sous 820 px la barre
   latérale devient un menu qui glisse (`.mtop` + `body.menu-ouvert`) ; aucun écran ne doit déborder en largeur. Liens internes : `<a href="#module">`.
-- **Tout est dynamique** : chiffres calculés par la base (déclencheurs) et écrans mis à jour seuls toutes les 30 s —
+- **Tout est dynamique — temps réel** : chiffres calculés par la base (déclencheurs) ; la base PRÉVIENT des changements
+  (Supabase Realtime, `db/realtime.sql`, canal `elikya-changements`) et l’écran ouvert se relit ~0,7 s après, sans sablier ;
+  relecture de secours toutes les 3 min — app : `Remote.changements()` écouté par `shell.dart` → `Rafraichir.tick` ;
   app : `Rafraichir.tick` + mixin `AutoRafraichi` (`navigation.dart`, `_load(silencieux: true)`, rien si une fenêtre est ouverte) ;
   site : minuterie dans `app.js` (`root.rafraichir` ou bouton `#refreshBtn` du module ; rien si onglet caché / saisie en cours).
 - **Site = lecture seule** (`Elikya.readOnly`) : tout bouton / formulaire de saisie d'un module du site porte `data-ecriture` (masqué).
