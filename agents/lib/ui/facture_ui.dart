@@ -2,7 +2,7 @@
 // - déjà facturée → on rouvre la même facture (même numéro, contenu figé) ;
 // - sinon : aperçu (lignes, sous-total, TVA 16 %, total) + N° d'appel d'offre facultatif → « Créer la facture ».
 //   Le numéro (EG001-06-2026) est donné par la base : il faut internet pour créer une facture.
-// Le PDF est enregistré dans Documents\Elikya Group\Factures\ puis ouvert (imprimer, envoyer…).
+// Le PDF est enregistré sur le Bureau, dossier « Elikya factures » (numéro + date dans le nom), puis ouvert.
 import 'package:flutter/material.dart';
 
 import '../data/data_service.dart';
@@ -61,10 +61,11 @@ Future<void> _ouvrir(BuildContext context, DataService data, JsonRow f) async {
   try {
     final r = await data.select('parametres');
     final p = {for (final x in r.data ?? const <JsonRow>[]) '${x['cle']}': '${x['valeur'] ?? ''}'};
-    final fichier = await enregistrerFacture('${f['numero']}', await pdfFacture(f, p));
+    final date = DateTime.tryParse('${f['cree_le']}')?.toLocal() ?? DateTime.now();
+    final fichier = await enregistrerFacture('${f['numero']}', date, await pdfFacture(f, p));
     await ouvrirFichier(fichier);
     if (context.mounted) {
-      toast(context, 'Facture ${f['numero']} enregistrée dans Documents › Elikya Group › Factures ✓');
+      toast(context, 'Facture ${f['numero']} enregistrée sur le Bureau, dossier « Elikya factures » ✓');
     }
   } catch (e) {
     debugPrint('Facture PDF : $e');

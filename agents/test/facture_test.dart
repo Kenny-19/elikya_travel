@@ -64,6 +64,17 @@ void main() {
     expect(loc.description, 'Location Toyota Prado (1234AB01) · du 01/12/2026 au 03/12/2026 · avec chauffeur');
   });
 
+  test('fichier : numéro + date dans le nom, rangé dans « Elikya factures »', () async {
+    expect(nomFichierFacture('EG001-12-2026', DateTime(2026, 12, 10)), 'EG001-12-2026 - 10-12-2026.pdf');
+    final tmp = await Directory.systemTemp.createTemp('elikya_factures');
+    addTearDown(() => tmp.delete(recursive: true));
+    dossierFacturesTest = Directory('${tmp.path}${Platform.pathSeparator}Elikya factures');
+    addTearDown(() => dossierFacturesTest = null);
+    final f = await enregistrerFacture('EG002-12-2026', DateTime(2026, 12, 10), [1, 2, 3]);
+    expect(f.path, endsWith('Elikya factures${Platform.pathSeparator}EG002-12-2026 - 10-12-2026.pdf'));
+    expect(await f.readAsBytes(), [1, 2, 3]);
+  });
+
   testWidgets('PDF de la facture (format A4)', (t) async {
     final octets = await t.runAsync(
       () => pdfFacture(

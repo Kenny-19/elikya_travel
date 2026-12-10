@@ -2,7 +2,8 @@
 // en-tête (logo + activité, coordonnées légales à droite), FACTURE, client / numéro, appel d'offre / date,
 // tableau QUANTITÉ · DESCRIPTION · UNITÉ · PRIX UNITAIRE · MONTANT, sous-total, TVA 16 %, total général,
 // « LA DIRECTION » avec la place du cachet et de la signature, détails bancaires.
-// Le fichier est enregistré dans Documents\Elikya Group\Factures\<numéro>.pdf puis ouvert.
+// Le fichier est enregistré sur le Bureau, dossier « Elikya factures » : « EG001-12-2026 - 10-12-2026.pdf »
+// (numéro + date de la facture, pour la traçabilité), puis ouvert.
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -279,12 +280,46 @@ Future<List<int>> pdfFacture(JsonRow f, Map<String, String> p) async {
   return doc.save();
 }
 
-/// Enregistre le PDF dans Documents\Elikya Group\Factures\ et renvoie le fichier.
-Future<File> enregistrerFacture(String numero, List<int> octets) async {
-  final docs = await getApplicationDocumentsDirectory();
-  final dossier = Directory('${docs.path}${Platform.pathSeparator}Elikya Group${Platform.pathSeparator}Factures');
+/// Dossier imposé dans les tests (sinon : Bureau \ Elikya factures).
+Directory? dossierFacturesTest;
+
+/// Nom du fichier : « EG001-12-2026 - 10-12-2026.pdf » (numéro + date de la facture).
+String nomFichierFacture(String numero, DateTime date) =>
+    '$numero - ${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}.pdf';
+
+/// Le vrai Bureau de Windows (il peut être déplacé, par ex. dans OneDrive) : réglage « Desktop »
+/// de l'Explorateur, sinon %USERPROFILE%\Desktop, et le dossier Documents en dernier recours.
+Future<Directory> _bureau() async {
+  if (Platform.isWindows) {
+    try {
+      final r = await Process.run('reg', [
+        'query',
+        r'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders',
+        '/v',
+        'Desktop',
+      ]);
+      final m = RegExp(r'Desktop\s+REG_(?:EXPAND_)?SZ\s+(.+)').firstMatch('${r.stdout}');
+      if (m != null) {
+        final chemin = m
+            .group(1)!
+            .trim()
+            .replaceAllMapped(RegExp(r'%([^%]+)%'), (v) => Platform.environment[v.group(1)!] ?? v.group(0)!);
+        if (await Directory(chemin).exists()) return Directory(chemin);
+      }
+    } catch (_) {
+      // on passe au dossier par défaut
+    }
+    final profil = Platform.environment['USERPROFILE'];
+    if (profil != null && await Directory('$profil\\Desktop').exists()) return Directory('$profil\\Desktop');
+  }
+  return getApplicationDocumentsDirectory();
+}
+
+/// Enregistre le PDF dans Bureau \ Elikya factures et renvoie le fichier.
+Future<File> enregistrerFacture(String numero, DateTime date, List<int> octets) async {
+  final dossier = dossierFacturesTest ?? Directory('${(await _bureau()).path}${Platform.pathSeparator}Elikya factures');
   await dossier.create(recursive: true);
-  final f = File('${dossier.path}${Platform.pathSeparator}$numero.pdf');
+  final f = File('${dossier.path}${Platform.pathSeparator}${nomFichierFacture(numero, date)}');
   await f.writeAsBytes(octets, flush: true);
   return f;
 }
