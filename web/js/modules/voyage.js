@@ -132,7 +132,7 @@ Elikya.registerModule({
       var dep = $('#fDep').value || null, ret = $('#fRet').value || null;
       if(dep && ret && ret < dep){ h.toast('La date de retour est avant le départ'); return; }
       var res = await store.insert('dossiers', {
-        ref:'ELK-'+String(Date.now()).slice(8), client_id:$('#fClient').value, type:t,
+        ref:h.refProvisoire('ELK'), client_id:$('#fClient').value, type:t,
         destination:$('#fDest').value.trim() || null, pays: t === 'visa' ? ph : null, hotel: t === 'hotel' ? ph : null,
         date_depart:dep, date_retour: t === 'visa' ? null : ret, compagnie:$('#fComp').value.trim() || null,
         reference:$('#fRef').value.trim() || null, etape_visa: t === 'visa' ? 'a_deposer' : null,

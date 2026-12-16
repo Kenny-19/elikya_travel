@@ -234,6 +234,48 @@ void main() {
       expect(last['agent_id'], 'u1');
     });
 
+    testWidgets('francs congolais : un solde à part, choisi après l’opérateur', (t) async {
+      remote.server['momo_comptes']!.addAll([
+        {'id': 3, 'operateur': 'airtel', 'solde': 500000, 'devise_id': 2},
+        {'id': 4, 'operateur': 'mpesa', 'solde': 0, 'devise_id': 2},
+      ]);
+      for (final c in remote.server['momo_comptes']!.take(2)) {
+        c['devise_id'] = 1;
+      }
+      await pump(t, MomoPage(data: data, profile: agent));
+      expect(find.text('Airtel Money · francs'), findsOneWidget);
+      expect(find.text(Elk.money(500000, 'CDF')), findsOneWidget);
+
+      await t.tap(find.text('Retrait'));
+      await t.pumpAndSettle();
+      await t.tap(dansDialogue('Airtel Money'));
+      await t.pump();
+      expect(find.text('En dollars ou en francs ?'), findsOneWidget);
+      await t.tap(dansDialogue('Francs (FC)'));
+      await t.pump();
+      await fill(t, 'Montant (FC)', '28000');
+      await t.pump();
+      expect(
+        find.text('Solde Airtel Money : ${Elk.money(500000, 'CDF')} → après l’opération : ${Elk.money(528000, 'CDF')}'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Enregistrer'));
+      await t.pumpAndSettle();
+      expect(remote.server['momo_transactions']!.last['compte_id'], 3);
+      expect(remote.server['momo_comptes']![2]['solde'], 528000);
+      expect(find.text(Elk.money(528000, 'CDF')), findsOneWidget);
+      expect(
+        find.textContaining('${Elk.money(120, 'USD')} + ${Elk.money(28000, 'CDF')}'),
+        findsOneWidget,
+        reason: 'dollars et francs jamais additionnés',
+      );
+    });
+
+    test('total par monnaie', () {
+      expect(totalParMonnaie({'USD': 0}), Elk.money(0, 'USD'));
+      expect(totalParMonnaie({'USD': 10, 'CDF': 2800}), '${Elk.money(10, 'USD')} + ${Elk.money(2800, 'CDF')}');
+    });
+
     testWidgets('transfert pas encore confirmé → en attente', (t) async {
       await pump(t, MomoPage(data: data, profile: agent));
       await t.tap(find.text('Transfert'));

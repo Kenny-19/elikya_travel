@@ -15,6 +15,11 @@ import 'local_db.dart';
 import 'remote.dart';
 import 'tables.dart';
 
+/// Numéro PROVISOIRE d'un dossier / d'une commande / d'une location (ex. « ELK-MJ3K9Z2A »).
+/// La base le remplace toujours par le vrai numéro à la suite (ELK-2026-0001, db/numeros.sql) ;
+/// il ne sert qu'à afficher quelque chose tant que la saisie attend d'être envoyée (hors ligne).
+String refProvisoire(String serie) => '$serie-${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
+
 class NetStatus {
   const NetStatus({required this.online, this.pending = 0, this.failed = 0, this.synced = false});
   final bool online;
@@ -225,7 +230,9 @@ class DataService {
         final payload = jsonDecode(it.payload) as JsonRow;
         try {
           if (it.op == 'insert') {
-            await remote.upsert(it.tbl, payload, key);
+            // la base peut compléter la ligne (numéro ELK-2026-0001…) : on garde sa version
+            final saved = await remote.upsert(it.tbl, payload, key);
+            if (saved != null) await _cache(it.tbl, [saved]);
           } else {
             await remote.update(it.tbl, key, _typedId(it.tbl, it.rowId), payload);
           }

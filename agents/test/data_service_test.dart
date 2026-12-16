@@ -109,6 +109,42 @@ void main() {
     expect(data.status.value.pending, 0);
   });
 
+  test('numéro provisoire : jamais deux fois le même, différent du format de la base', () async {
+    final a = refProvisoire('ELK');
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    final b = refProvisoire('ELK');
+    expect(a, isNot(b));
+    expect(a, startsWith('ELK-'));
+    expect(a, isNot(matches(RegExp(r'^ELK-\d{4}-\d{4}$'))));
+  });
+
+  test('numéro donné par la base : remplace le provisoire, en ligne comme après une coupure', () async {
+    remote.numeroterParLaBase = true;
+    final enLigne = await data.insert('dossiers', {'ref': refProvisoire('ELK'), 'type': 'billet'});
+    final an = DateTime.now().year;
+    expect(enLigne.data!['ref'], 'ELK-$an-0001');
+
+    remote.net = false;
+    await data.select('devises'); // bascule
+    final horsLigne = await data.insert('dossiers', {'ref': refProvisoire('ELK'), 'type': 'visa'});
+    expect(horsLigne.offline, isTrue);
+    expect('${horsLigne.data!['ref']}', isNot(startsWith('ELK-$an-')), reason: 'provisoire tant que pas envoyé');
+
+    remote.net = true;
+    await data.probe(); // synchro
+    expect(remote.server['dossiers']!.map((d) => d['ref']), ['ELK-$an-0001', 'ELK-$an-0002']);
+
+    // la copie locale a reçu le vrai numéro tout de suite
+    remote.net = false;
+    final local = await data.select('dossiers', Query(eq: {'id': horsLigne.data!['id']}));
+    expect(local.data!.single['ref'], 'ELK-$an-0002');
+
+    // renvoi de la même saisie (coupure pendant l'envoi) : le numéro ne bouge pas
+    remote.net = true;
+    await remote.upsert('dossiers', {...horsLigne.data!, 'ref': refProvisoire('ELK')}, 'id');
+    expect(remote.server['dossiers']!.last['ref'], 'ELK-$an-0002');
+  });
+
   test('profil mis en cache pour le mode hors ligne', () async {
     await data.saveProfile('auth1', {
       'nom': 'Agent A',

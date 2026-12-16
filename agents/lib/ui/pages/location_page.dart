@@ -650,7 +650,7 @@ class _LouerDialogState extends State<_LouerDialog> {
     if (_probleme != null) return;
     setState(() => busy = true);
     final res = await widget.data.insert('locations', {
-      'ref': 'LOC-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+      'ref': refProvisoire('LOC'), // remplacé par la base (LOC-2026-0001)
       'client_id': clientId,
       'vehicule_id': vehiculeId,
       'date_debut': debut,

@@ -81,7 +81,7 @@
     });
     (src.momo_transactions||[]).forEach(function(t){
       if(t.statut !== 'reussi') return;
-      out.push({ jour:dayKey(t.cree_le), module:'Mobile Money', montant:num(t.montant), frais:num(t.frais),
+      out.push({ jour:dayKey(t.cree_le), module:'Mobile Money', montant:toUsd(t.montant, t.devise_id, taux), frais:toUsd(t.frais, t.devise_id, taux),
                  client_id:null, agent_id:t.agent_id, ref:null });
     });
     return out;
@@ -385,7 +385,7 @@
     });
     (src.momo_transactions||[]).filter(du).forEach(function(t){
       var op = t.momo_comptes && t.momo_comptes.operateur;
-      add(t, t.agent_id, 'Mobile Money', (TYPES_MOMO[t.type]||t.type||'Opération')+(op ? ' · '+(OPS_MOMO[op]||op) : ''), num(t.montant), 0, t.statut);
+      add(t, t.agent_id, 'Mobile Money', (TYPES_MOMO[t.type]||t.type||'Opération')+(op ? ' · '+(OPS_MOMO[op]||op) : ''), toUsd(t.montant, t.devise_id, taux), 0, t.statut);
     });
     (src.commandes||[]).filter(du).forEach(function(c){
       add(c, null, 'Fourniture', 'Commande '+(c.ref||'')+(client(c) ? ' · '+client(c) : ''), num(c.total), 0, c.statut === 'annulee' ? 'annule' : null);

@@ -92,6 +92,7 @@ class FakeRemote implements Remote {
       final tva = (st * taux).round() / 100;
       row = {...row, 'numero': 'EG${rang.toString().padLeft(3, '0')}-$mois', 'tva': tva, 'total': st + tva};
     }
+    row = _numero(table, row);
     _t(table).add({...row});
     if (table == 'momo_transactions') _soldeMomo(null, row);
     return {...row};
@@ -126,7 +127,7 @@ class FakeRemote implements Remote {
   }
 
   @override
-  Future<void> upsert(String table, JsonRow row, String key) async {
+  Future<JsonRow?> upsert(String table, JsonRow row, String key) async {
     _check();
     if (table == 'caisse_sessions' &&
         _t(table).any((x) => x['id'] != row['id'] && x['jour'] == row['jour'] && x['agent_id'] == row['agent_id'])) {
@@ -134,8 +135,24 @@ class FakeRemote implements Remote {
     }
     final ex = _t(table).where((x) => x[key] == row[key]).firstOrNull;
     final avant = ex == null ? null : {...ex};
-    ex == null ? _t(table).add({...row}) : ex.addAll(row);
+    if (ex == null) {
+      row = _numero(table, row);
+      _t(table).add({...row});
+    } else {
+      ex.addAll({...row, if (ex.containsKey('ref') && _series.containsKey(table)) 'ref': ex['ref']});
+    }
     if (table == 'momo_transactions') _soldeMomo(avant, ex ?? row);
+    return {...(ex ?? row)};
+  }
+
+  /// Imite db/numeros.sql : la base donne le numéro (ELK-2026-0001…), quel que soit celui envoyé.
+  static const _series = {'dossiers': 'ELK', 'commandes': 'CMD', 'locations': 'LOC'};
+  bool numeroterParLaBase = false; // désactivé par défaut : les tests existants posent leurs refs
+  JsonRow _numero(String table, JsonRow row) {
+    final s = _series[table];
+    if (s == null || !numeroterParLaBase) return row;
+    final rang = _t(table).length + 1;
+    return {...row, 'ref': '$s-${DateTime.now().year}-${rang.toString().padLeft(4, '0')}'};
   }
 
   @override

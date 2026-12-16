@@ -678,9 +678,8 @@ class _CommandeDialogState extends State<_CommandeDialog> {
     if (client == null) return toast(context, 'Choisissez le client.');
     if (!_form.currentState!.validate()) return;
     setState(() => busy = true);
-    final ref = 'CMD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
     final cmd = await widget.data.insert('commandes', {
-      'ref': ref,
+      'ref': refProvisoire('CMD'), // remplacé par la base (CMD-2026-0001)
       'client_id': client,
       'statut': confirmee ? 'a_livrer' : 'brouillon',
       'total': (total * 100).round() / 100,
@@ -699,7 +698,7 @@ class _CommandeDialogState extends State<_CommandeDialog> {
       });
       if (!r.ok && mounted) toast(context, 'Produit ${l.produit['designation']} non enregistré : ${r.error}');
     }
-    if (mounted) Navigator.pop(context, (ref, cmd.offline));
+    if (mounted) Navigator.pop(context, ('${cmd.data!['ref']}', cmd.offline));
   }
 
   void _plus(_Ligne l, int d) => setState(() => l.qte.text = '${(l.quantite + d).clamp(1, 999999)}');

@@ -63,6 +63,7 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
   bool loading = true;
   String? error;
   List<JsonRow> dossiers = [], paiements = [], clients = [], devises = [];
+  Map<String, String> factures = {}; // id du dossier → numéro de sa facture (pour « Revoir la facture »)
   JsonRow? maCaisse; // session de caisse ouverte de l'agent aujourd'hui (pour « ajouter à ma caisse »)
   String filtre = 'actifs', recherche = '';
 
@@ -89,6 +90,7 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
       data.select('paiements', const Query(eq: {'source_type': 'dossier'}, orderBy: 'cree_le', limit: 3000)),
       data.select('clients', const Query(orderBy: 'nom')),
       data.select('devises', const Query(orderBy: 'id')),
+      data.select('factures', const Query(eq: {'source_type': 'dossier'})),
       if (widget.profile.can('caisse') && widget.profile.userId != null)
         data.select(
           'caisse_sessions',
@@ -101,7 +103,11 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
       paiements = r[1].data ?? [];
       clients = r[2].data ?? [];
       devises = r[3].data ?? [];
-      maCaisse = r.length > 4 ? r[4].data?.firstOrNull : null;
+      factures = {
+        for (final f in r[4].data ?? const <JsonRow>[])
+          if (f['numero'] != null) '${f['source_id']}': '${f['numero']}',
+      };
+      maCaisse = r.length > 5 ? r[5].data?.firstOrNull : null;
       error = r.map((x) => x.error).whereType<String>().firstOrNull;
       loading = false;
     });
@@ -118,7 +124,12 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
 
   // ---------------------------------------------------------------- actions
   /// Facture du dossier (la même si elle existe déjà).
-  Future<void> _facture(JsonRow d) => faireFacture(
+  Future<void> _facture(JsonRow d) async {
+    await _faireFacture(d);
+    if (mounted) _load(silencieux: true);
+  }
+
+  Future<void> _faireFacture(JsonRow d) => faireFacture(
     context,
     data: widget.data,
     profile: widget.profile,
@@ -351,6 +362,7 @@ class _VoyagePageState extends State<VoyagePage> with AutoRafraichi {
               paiement: etats[d['id']]!,
               argent: (n) => _argent(n, d['devise_id']),
               onEncaisser: () => _encaisser(d),
+              numeroFacture: factures['${d['id']}'],
               onFacture: () => _facture(d),
               onModifier: () => _dossier(d),
               onAnnuler: () => _annuler(d),
@@ -369,6 +381,7 @@ class _LigneDossier extends StatelessWidget {
     required this.argent,
     required this.onEncaisser,
     required this.onFacture,
+    this.numeroFacture,
     required this.onModifier,
     required this.onAnnuler,
     required this.onMaj,
@@ -377,6 +390,7 @@ class _LigneDossier extends StatelessWidget {
   final EtatPaiement paiement;
   final String Function(num) argent;
   final VoidCallback onEncaisser, onFacture, onModifier, onAnnuler;
+  final String? numeroFacture; // déjà facturé → « Revoir la facture » (même numéro, à réimprimer)
   final void Function(JsonRow patch, String message) onMaj;
 
   String _details() {
@@ -426,11 +440,14 @@ class _LigneDossier extends StatelessWidget {
             onPressed: () => onMaj({'etape_visa': suivante}, 'Visa : ${etapesVisa[suivante]}'),
             child: Text('Passer à : ${etapesVisa[suivante]}'),
           )
-        : a != 'devis' && total > 0
+        : null;
+    // « Facture » TOUJOURS visible sur un dossier facturable (avant : caché dans « ⋯ » tant qu'il restait à payer)
+    final facturable = a != 'annule' && a != 'devis' && total > 0;
+    final Widget? facture = facturable
         ? OutlinedButton.icon(
             onPressed: onFacture,
             icon: const Icon(Icons.receipt_long, size: 18),
-            label: const Text('Facture'),
+            label: Text(numeroFacture == null ? 'Facture' : 'Revoir la facture'),
           )
         : null;
 
@@ -516,7 +533,19 @@ class _LigneDossier extends StatelessWidget {
             const SizedBox(width: 14),
             SizedBox(
               width: 230,
-              child: Align(alignment: Alignment.centerRight, child: principal ?? const SizedBox.shrink()),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ?principal,
+                  if (principal != null && facture != null) const SizedBox(height: 6),
+                  ?facture,
+                  if (numeroFacture != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(numeroFacture!, style: TextStyle(color: muted, fontSize: 12)),
+                    ),
+                ],
+              ),
             ),
             PopupMenuButton<String>(
               tooltip: 'Plus',
@@ -535,8 +564,8 @@ class _LigneDossier extends StatelessWidget {
                 const PopupMenuItem(value: 'modifier', child: Text('Modifier le dossier')),
                 if (a != 'annule')
                   const PopupMenuItem(value: 'encaisser', child: Text('Encaisser / voir les paiements')),
-                if (a != 'annule' && a != 'devis' && total > 0)
-                  const PopupMenuItem(value: 'facture', child: Text('Facture')),
+                if (facturable)
+                  PopupMenuItem(value: 'facture', child: Text(numeroFacture == null ? 'Facture' : 'Revoir la facture')),
                 if (a == 'devis') const PopupMenuItem(value: 'confirme', child: Text('Le client confirme')),
                 if (enTraitement) const PopupMenuItem(value: 'obtenu', child: Text('Visa obtenu')),
                 if (enTraitement) const PopupMenuItem(value: 'refuse', child: Text('Visa refusé')),
@@ -879,7 +908,7 @@ class _DossierDialogState extends State<_DossierDialog> {
     };
     final res = d == null
         ? await widget.data.insert('dossiers', {
-            'ref': 'ELK-${DateTime.now().millisecondsSinceEpoch.toString().substring(8)}',
+            'ref': refProvisoire('ELK'), // remplacé par la base (ELK-2026-0001)
             'agent_id': widget.profile.userId,
             ...row,
           })

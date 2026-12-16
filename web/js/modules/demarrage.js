@@ -37,7 +37,7 @@ Elikya.registerModule({
     async function load(){
       var r = await Promise.all([
         store.select('devises', { order:['id'] }),
-        store.select('momo_comptes', { order:['id'] }),
+        store.select('momo_comptes', { order:['operateur'] }),
         store.select('produits', { order:['designation'] }),
         store.select('vehicules', { order:['marque'] }),
         store.select('users', {}),
@@ -66,7 +66,8 @@ Elikya.registerModule({
           etat(soldesOk, soldesOk ? 'saisis' : 'à saisir')+'</div>'+
           '<p class="dem-p">Recopiez le solde affiché sur le téléphone de chaque opérateur. Ensuite il bouge tout seul à chaque opération.</p>'+
           '<form id="soldesForm"><div class="dem-soldes">'+comptes.map(function(c){
-            return field(esc(OPS[c.operateur]||c.operateur)+' (USD)', '<input data-compte="'+c.id+'" inputmode="decimal" value="'+esc(c.solde)+'">');
+            var enFC = !!cdf && String(cdf.id) === String(c.devise_id);   // db/momo_fc.sql : un compte par monnaie
+            return field(esc(OPS[c.operateur]||c.operateur)+(enFC ? ' (FC)' : ' (USD)'), '<input data-compte="'+c.id+'" inputmode="decimal" value="'+esc(c.solde)+'">');
           }).join('')+'</div><button class="btn primary" type="submit" style="width:auto">Enregistrer les soldes</button></form>'+
         '</div>'+
         // 3. produits

@@ -204,15 +204,14 @@ Elikya.registerModule({
       var ls = lignesForm();
       if(ls.some(function(l){ return !(l.quantite > 0) || isNaN(l.prix) || l.prix < 0; })){ h.toast('Chaque ligne : quantité > 0 et prix valide'); return; }
       var btn = $('#cSave'); btn.disabled = true; btn.textContent = 'Enregistrement…';
-      var ref = 'CMD-'+String(Date.now()).slice(7);
-      var cmd = await store.insert('commandes', { ref:ref, client_id:$('#cClient').value, statut:$('#cStatut').value, total:recalc() });
+      var cmd = await store.insert('commandes', { ref:h.refProvisoire('CMD'), client_id:$('#cClient').value, statut:$('#cStatut').value, total:recalc() });
       if(cmd.error){ btn.disabled = false; btn.textContent = 'Enregistrer'; h.toast(cmd.error.message); return; }
       for(var i = 0; i < ls.length; i++){
         var r = await store.insert('commande_lignes', { commande_id:cmd.data.id, produit_id:ls[i].produit_id, quantite:ls[i].quantite, prix_unitaire:ls[i].prix });
         if(r.error) h.toast('Un produit de la commande n’a pas été enregistré : '+r.error.message);
       }
       btn.disabled = false; btn.textContent = 'Enregistrer';
-      h.toast('Commande '+ref+' enregistrée'+h.saved(cmd));
+      h.toast('Commande '+cmd.data.ref+' enregistrée'+h.saved(cmd));
       $('#cCard').classList.add('hidden');
       load();
     });

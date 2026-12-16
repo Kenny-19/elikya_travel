@@ -1,6 +1,7 @@
 // « Facture » sur une commande, un dossier voyage ou une location :
 // - déjà facturée → on rouvre la même facture (même numéro, contenu figé) ;
 // - sinon : aperçu (lignes, sous-total, TVA 16 %, total) + N° d'appel d'offre facultatif → « Créer la facture ».
+//   La facture peut être faite en dollars ou en francs (montants convertis au taux du jour, table devises).
 //   Le numéro (EG001-06-2026) est donné par la base : il faut internet pour créer une facture.
 // Le PDF est enregistré sur le Bureau, dossier « Elikya factures » (numéro + date dans le nom), puis ouvert.
 import 'package:flutter/material.dart';
@@ -29,6 +30,9 @@ Future<void> faireFacture(
   if (!context.mounted) return;
   final existante = deja.data?.where((f) => f['numero'] != null).firstOrNull;
   if (existante != null) return ouvrirFacture(context, data, existante);
+  final dv = await data.select('devises');
+  if (!context.mounted) return;
+  final taux = num.tryParse('${dv.data?.where((d) => d['code'] == 'CDF').firstOrNull?['taux'] ?? ''}');
 
   final res = await showDialog<DataResult<JsonRow>>(
     context: context,
@@ -41,6 +45,7 @@ Future<void> faireFacture(
       clientNom: clientNom,
       lignes: lignes,
       devise: devise,
+      tauxCdf: taux,
     ),
   );
   if (res == null || !context.mounted) return;
@@ -85,14 +90,16 @@ class _FactureDialog extends StatefulWidget {
     required this.clientNom,
     required this.lignes,
     required this.devise,
+    this.tauxCdf,
   });
   final DataService data;
   final Profile profile;
   final String sourceType;
   final Object sourceId;
   final Object? clientId;
-  final String clientNom, devise;
+  final String clientNom, devise; // devise = monnaie de la vente
   final List<LigneFacture> lignes;
+  final num? tauxCdf; // francs pour 1 dollar ; null = pas de choix de monnaie
   @override
   State<_FactureDialog> createState() => _FactureDialogState();
 }
@@ -100,21 +107,24 @@ class _FactureDialog extends StatefulWidget {
 class _FactureDialogState extends State<_FactureDialog> {
   final _appel = TextEditingController();
   bool busy = false;
+  late String devise = widget.devise; // monnaie de la facture
+
+  List<LigneFacture> get _lignes => convertirLignes(widget.lignes, widget.devise, devise, widget.tauxCdf ?? 0);
 
   Future<void> _creer() async {
     if (!widget.data.online) {
       return toast(context, 'Il faut internet pour créer une facture : son numéro officiel vient de la base en ligne.');
     }
     setState(() => busy = true);
-    final st = sousTotal(widget.lignes);
+    final st = sousTotal(_lignes);
     final res = await widget.data.insert('factures', {
       'source_type': widget.sourceType,
       'source_id': widget.sourceId,
       'client_id': widget.clientId,
       'client_nom': widget.clientNom,
       'appel_offre': _appel.text.trim().isEmpty ? null : _appel.text.trim(),
-      'lignes': [for (final l in widget.lignes) l.toJson()],
-      'devise': widget.devise,
+      'lignes': [for (final l in _lignes) l.toJson()],
+      'devise': devise,
       'sous_total': st,
       'taux_tva': tauxTvaDefaut,
       'agent_id': widget.profile.userId,
@@ -134,9 +144,10 @@ class _FactureDialogState extends State<_FactureDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final st = sousTotal(widget.lignes), tva = tvaDe(st);
+    final lignes = _lignes, st = sousTotal(lignes), tva = tvaDe(st);
     final muted = Theme.of(context).hintColor;
-    String m(num n) => montantFacture(n, widget.devise);
+    String m(num n) => montantFacture(n, devise);
+    final choix = (widget.tauxCdf ?? 0) > 0;
     return AlertDialog(
       title: const Row(
         children: [
@@ -153,8 +164,36 @@ class _FactureDialogState extends State<_FactureDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Client : ${widget.clientNom}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              if (choix) ...[
+                const SizedBox(height: 12),
+                const Text('Facture en :', style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 10,
+                  children: [
+                    for (final (code, lab) in const [('USD', 'Dollars (\$)'), ('CDF', 'Francs (FC)')])
+                      ChoiceChip(
+                        showCheckmark: false,
+                        label: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                          child: Text(lab, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        ),
+                        selected: devise == code,
+                        onSelected: (_) => setState(() => devise = code),
+                      ),
+                  ],
+                ),
+                if (devise != widget.devise)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      'Converti au taux du jour : 1 \$ = ${montantFacture(widget.tauxCdf!, 'CDF')}',
+                      style: TextStyle(color: muted, fontSize: 13),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 10),
-              for (final l in widget.lignes)
+              for (final l in lignes)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(

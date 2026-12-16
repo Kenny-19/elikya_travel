@@ -15,6 +15,17 @@ la numérotation EG001-MM-AAAA et les cases (vides) des coordonnées imprimées 
 Les remplir ensuite dans **Mise en route → 6. Coordonnées sur les factures** (adresse, e-mail, téléphones, banque,
 numéro de compte) : ces informations ne sont jamais écrites dans le code, le dépôt GitHub étant public.
 
+## 1 ter. Numéros des dossiers, commandes et locations — `db/numeros.sql`
+Supabase → SQL Editor → coller tout le fichier → Run (doit afficher 3 lignes). La base donne désormais les numéros
+à la suite, par année : `ELK-2026-0001` (voyage), `CMD-2026-0001` (commandes), `LOC-2026-0001` (locations).
+Avant, ils étaient tirés de l’heure et finissaient par se répéter (saisie refusée). Rien à réinstaller :
+même les anciennes versions de l’app reçoivent le bon numéro.
+
+## 1 quater. Mobile money en francs — `db/momo_fc.sql`
+**D'abord** publier l'app 1.8.0 (elle sait choisir dollars ou francs), **puis** Supabase → SQL Editor → coller
+tout le fichier → Run (doit lister 6 comptes : Airtel, Orange, M-Pesa × USD / CDF). Les comptes existants restent
+en dollars ; les 3 comptes en francs démarrent à 0 : saisir leurs soldes dans **Mise en route → 2. Soldes**.
+
 ## Plus tard, si on le décide : temps réel — `db/realtime.sql`
 Pas nécessaire au démarrage : sans ce script, l’app et le site se mettent à jour toutes les 30 secondes.
 Le lancer (Supabase → SQL Editor → Run) allume le temps réel : tout s’actualise en ~1 seconde et la charge

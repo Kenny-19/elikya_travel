@@ -46,7 +46,7 @@ class Query {
 abstract class Remote {
   Future<List<JsonRow>> select(String table, Query q);
   Future<JsonRow?> insert(String table, JsonRow row);
-  Future<void> upsert(String table, JsonRow row, String key);
+  Future<JsonRow?> upsert(String table, JsonRow row, String key);
   Future<JsonRow?> update(String table, String key, Object id, JsonRow patch);
   Future<dynamic> rpc(String fn);
   Future<void> ping();
@@ -117,8 +117,10 @@ class SupabaseRemote implements Remote {
   });
 
   @override
-  Future<void> upsert(String table, JsonRow row, String key) =>
-      _run(() async => await client.from(table).upsert(row, onConflict: key));
+  Future<JsonRow?> upsert(String table, JsonRow row, String key) => _run(() async {
+    final r = await client.from(table).upsert(row, onConflict: key).select();
+    return r.isEmpty ? null : r.first;
+  });
 
   @override
   Future<JsonRow?> update(String table, String key, Object id, JsonRow patch) => _run(() async {

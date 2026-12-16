@@ -145,7 +145,7 @@ Elikya.registerModule({
       var usdId = (devises.filter(function(d){ return d.code === 'USD'; })[0] || devises[0] || {}).id;
       var d = $('#lDeb').value, departAujourdhui = d === today();
       var res = await store.insert('locations', {
-        ref:'LOC-'+String(Date.now()).slice(7), client_id:$('#lCli').value, vehicule_id:$('#lVeh').value, date_debut:d, date_fin:$('#lFin').value,
+        ref:h.refProvisoire('LOC'), client_id:$('#lCli').value, vehicule_id:$('#lVeh').value, date_debut:d, date_fin:$('#lFin').value,
         avec_chauffeur:$('#lChauf').checked, chauffeur:$('#lChauf').checked && $('#lChaufNom').value.trim() ? $('#lChaufNom').value.trim() : null,
         montant:parseFloat(String($('#lMontant').value).replace(',', '.')) || 0, devise_id:usdId, statut: departAujourdhui ? 'en_cours' : 'reservee',
         agent_id:(Elikya.profile && Elikya.profile.user_id) || null

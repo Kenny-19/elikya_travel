@@ -264,3 +264,17 @@ test('aujourd’hui : qui a fait quoi (encaissement non répété par la caisse)
   ]);
   assert.equal(f[0].etat, 'en_attente');
 });
+
+test('mobile money en francs (db/momo_fc.sql) : converti en dollars au taux du jour, frais compris', () => {
+  const e = S.journal({ devises, momo_transactions: [
+    { id: 'f1', statut: 'reussi', montant: 56000, frais: 560, devise_id: 2, cree_le: iso(2026, 11, 22) },
+    { id: 'f2', statut: 'reussi', montant: 10, frais: 0.1, devise_id: 1, cree_le: iso(2026, 11, 22) },
+    { id: 'f3', statut: 'reussi', montant: 5, frais: 0, cree_le: iso(2026, 11, 22) }, // ancienne opération : dollars
+  ] });
+  assert.deepEqual(e.map((x) => x.montant), [20, 10, 5]);
+  assert.equal(e[0].frais, 0.2);
+  const fil = S.filDuJour({ devises, momo_transactions: [
+    { id: 'f1', type: 'depot', statut: 'reussi', montant: 28000, devise_id: 2, cree_le: iso(2026, 11, 22) },
+  ] }, '2026-11-22');
+  assert.equal(fil[0].montant, 10);
+});

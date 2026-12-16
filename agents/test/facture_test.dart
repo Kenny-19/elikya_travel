@@ -113,6 +113,22 @@ void main() {
     if (apercu != null) File(apercu).writeAsBytesSync(octets);
   });
 
+  test('facturer dans l’autre monnaie : converti au taux du jour', () {
+    const l = [LigneFacture(quantite: 5, description: 'Casque', unite: 'PC', prixUnitaire: 775)];
+    expect(convertirLignes(l, 'USD', 'CDF', 2800).single.prixUnitaire, 2170000);
+    expect(convertirLignes(l, 'USD', 'CDF', 2800).single.montant, 10850000);
+    expect(
+      convertirLignes(
+        [const LigneFacture(quantite: 1, description: 'Visa', unite: 'Forfait', prixUnitaire: 280000)],
+        'CDF',
+        'USD',
+        2800,
+      ).single.prixUnitaire,
+      100,
+    );
+    expect(convertirLignes(l, 'USD', 'USD', 2800), same(l), reason: 'même monnaie : rien ne change');
+  });
+
   group('depuis une commande', () {
     late FakeRemote remote;
     late DataService data;
@@ -194,6 +210,22 @@ void main() {
       expect(find.text('Faire la facture'), findsNothing);
       expect(remote.server['factures'], hasLength(1));
       expect(ouvertes, [f['numero'], f['numero']]);
+    });
+
+    testWidgets('facture en francs : montants convertis au taux du jour', (t) async {
+      await pump(t);
+      await t.tap(find.text('Facture'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Francs (FC)'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Converti au taux du jour'), findsOneWidget);
+      expect(find.text(montantFacture(4495 * 2800, 'CDF')), findsOneWidget, reason: 'total TTC en FC');
+      await t.tap(find.text('Créer la facture'));
+      await t.pumpAndSettle();
+      final f = remote.server['factures']!.single;
+      expect(f['devise'], 'CDF');
+      expect(f['sous_total'], 3875 * 2800);
+      expect((f['lignes'] as List).single['prix_unitaire'], 775 * 2800);
     });
 
     testWidgets('sans internet : pas de facture (le numéro vient de la base)', (t) async {

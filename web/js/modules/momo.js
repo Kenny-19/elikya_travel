@@ -14,18 +14,19 @@ Elikya.registerModule({
     root.innerHTML =
       '<div class="banner">Module Mobile Money · solde de chaque opérateur et journal des transactions (dépôt, retrait, transfert).</div>'+
       '<div class="phead"><div><div class="eyebrow">Module · Suivi</div><h1 class="pf">Mobile Money</h1>'+
-        '<p>Montants en USD. Le solde de chaque opérateur bouge tout seul : un dépôt ou un transfert le fait baisser, un retrait le fait monter.</p></div>'+
+        '<p>Dollars et francs : chaque opérateur a un solde en $ et un solde en FC. Il bouge tout seul : un dépôt ou un transfert le fait baisser, un retrait le fait monter.</p></div>'+
         '<button class="btn primary" id="newBtn" data-ecriture style="width:auto">＋ Nouvelle transaction</button></div>'+
 
       '<div class="row k3" id="comptes" style="margin-bottom:16px"></div>'+
+      '<div class="eyebrow" id="floatTotal" style="margin:-6px 0 16px"></div>'+
 
       '<div class="card hidden" id="formCard" data-ecriture style="margin-bottom:16px">'+
         '<h3 style="margin:0 0 12px">Nouvelle transaction</h3>'+
         '<form id="tForm"><div class="formgrid">'+
           field('Opérateur','<select id="fCompte" required></select>')+
           field('Type','<select id="fType">'+opts(TYPES)+'</select>')+
-          field('Montant (USD)','<input id="fMontant" inputmode="decimal" placeholder="0" required>')+
-          field('Frais / commission (USD)','<input id="fFrais" inputmode="decimal" placeholder="0">')+
+          field('Montant (<span class="fDev">USD</span>)','<input id="fMontant" inputmode="decimal" placeholder="0" required>')+
+          field('Frais / commission (<span class="fDev">USD</span>)','<input id="fFrais" inputmode="decimal" placeholder="0">')+
           field('Téléphone client','<input id="fTel" inputmode="tel" placeholder="+243…">')+
           field('Statut','<select id="fStatut">'+Object.keys(STATUTS).map(function(k){return '<option value="'+k+'">'+STATUTS[k][0]+'</option>';}).join('')+'</select>')+
         '</div><div class="toolbar" style="margin:16px 0 0"><button class="btn primary" type="submit" id="saveBtn" style="width:auto">Enregistrer</button><button class="btn" type="button" id="cancelBtn">Annuler</button></div></form>'+
@@ -34,7 +35,7 @@ Elikya.registerModule({
       '<div class="card hidden" id="soldeCard" data-ecriture style="margin-bottom:16px">'+
         '<h3 style="margin:0 0 12px" id="soldeTitle">Corriger le solde</h3>'+
         '<form id="sForm"><div class="formgrid">'+
-          field('Solde affiché sur le téléphone (USD)','<input id="sSolde" inputmode="decimal" required>')+
+          field('Solde affiché sur le téléphone (<span id="sDev">USD</span>)','<input id="sSolde" inputmode="decimal" required>')+
         '</div><div class="toolbar" style="margin:16px 0 0"><button class="btn primary" type="submit" id="sSave" style="width:auto">Mettre à jour</button><button class="btn" type="button" id="sCancel">Annuler</button></div></form>'+
       '</div>'+
 
@@ -59,7 +60,19 @@ Elikya.registerModule({
     function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
     function $(sel){ return root.querySelector(sel); }
     function parseNum(v){ return parseFloat(String(v||'').replace(/\s/g,'').replace(',','.')); }
-    function usd(n){ return h.money(Math.round(Number(n||0)*100)/100, 'USD'); }
+    function argent(n, code){ return h.money(Math.round(Number(n||0)*100)/100, code||'USD'); }
+    // monnaie d'un compte (db/momo_fc.sql : un compte par opérateur ET par monnaie ; sans colonne = dollars)
+    function dev(c){ var d = c && devises.filter(function(x){ return String(x.id) === String(c.devise_id); })[0]; return (d && d.code) || 'USD'; }
+    function compteDe(t){ return comptes.filter(function(c){ return String(c.id) === String(t.compte_id); })[0]; }
+    function devTx(t){ return dev(compteDe(t)); }
+    function deuxMonnaies(){ var m = {}; comptes.forEach(function(c){ m[dev(c)] = 1; }); return Object.keys(m).length > 1; }
+    function nomCompte(c){ return (OPS[c.operateur]||c.operateur)+(deuxMonnaies() ? (dev(c) === 'CDF' ? ' · francs' : ' · dollars') : ''); }
+    // « 120 $ + 50 000 FC » : jamais d'addition de dollars et de francs
+    function parMonnaie(t){
+      var l = ['USD','CDF'].concat(Object.keys(t).filter(function(k){ return k !== 'USD' && k !== 'CDF'; }))
+        .filter(function(k){ return t[k]; }).map(function(k){ return argent(t[k], k); });
+      return l.length ? l.join(' + ') : argent(0, 'USD');
+    }
     function fmtDate(t){ try{ return new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return '—'; } }
     function since(p){
       if(p==='tout') return null;
@@ -70,7 +83,7 @@ Elikya.registerModule({
     }
 
     // ----- état -----
-    var comptes=[], agentId=null, editCompte=null;
+    var comptes=[], devises=[], agentId=null, editCompte=null;
 
     async function loadAgent(){
       if(!Elikya.user) return;
@@ -79,23 +92,32 @@ Elikya.registerModule({
     }
 
     async function loadComptes(){
-      var res = await store.select('momo_comptes', { order:['id'] });
+      var r = await Promise.all([ store.select('momo_comptes', { order:['operateur'] }), store.select('devises', { order:['id'] }) ]);
+      var res = r[0]; devises = r[1].data || devises;
       var box = $('#comptes');
       if(res.error){ box.innerHTML = '<div class="card" style="color:var(--crit)">'+esc(res.error.message)+'</div>'; return; }
       comptes = res.data||[];
-      var total = comptes.reduce(function(s,c){return s+Number(c.solde||0);},0);
+      var total = {};   // float total par monnaie
+      comptes.forEach(function(c){ total[dev(c)] = (total[dev(c)]||0) + Number(c.solde||0); });
       box.innerHTML = comptes.map(function(c){
+        var t = total[dev(c)];
         return '<div class="card kpi"><div class="lab" style="display:flex;justify-content:space-between;align-items:center">'+
-          '<span>'+esc(OPS[c.operateur]||c.operateur)+'</span>'+
+          '<span>'+esc(nomCompte(c))+'</span>'+
           '<button class="btn" data-ecriture data-solde="'+c.id+'" style="padding:4px 10px;font-size:12px">Corriger</button></div>'+
-          '<div class="val tnum">'+usd(c.solde)+'</div>'+
-          '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+(total?Math.round(Number(c.solde||0)/total*100):0)+' % du float total ('+usd(total)+')</div></div>';
+          '<div class="val tnum">'+argent(c.solde, dev(c))+'</div>'+
+          '<div style="font-size:12px;color:var(--muted);margin-top:4px">'+(t?Math.round(Number(c.solde||0)/t*100):0)+' % du float en '+(dev(c) === 'CDF' ? 'francs' : 'dollars')+'</div></div>';
       }).join('') || '<div class="card" style="color:var(--muted)">Aucun compte opérateur.</div>';
-      var opt = comptes.map(function(c){return '<option value="'+c.id+'">'+esc(OPS[c.operateur]||c.operateur)+'</option>';}).join('');
+      $('#floatTotal').textContent = comptes.length ? 'Float total : '+parMonnaie(total) : '';
+      var opt = comptes.map(function(c){return '<option value="'+c.id+'">'+esc(nomCompte(c))+'</option>';}).join('');
       $('#fCompte').innerHTML = opt;
       var keep = $('#oSel').value;
       $('#oSel').innerHTML = '<option value="">Tous opérateurs</option>'+opt;
       $('#oSel').value = keep;
+      majDevForm();
+    }
+    function majDevForm(){
+      var c = comptes.filter(function(x){ return String(x.id) === $('#fCompte').value; })[0];
+      root.querySelectorAll('.fDev').forEach(function(s){ s.textContent = dev(c) === 'CDF' ? 'FC' : 'USD'; });
     }
 
     async function loadTransactions(){
@@ -119,22 +141,23 @@ Elikya.registerModule({
                 Object.keys(STATUTS).map(function(k){return '<option value="'+k+'"'+(k===t.statut?' selected':'')+'>'+STATUTS[k][0]+'</option>';}).join('')+'</select>'
             : h.pill(st[0], st[1]);
           return '<tr><td class="tnum">'+fmtDate(t.cree_le)+'</td>'+
-            '<td>'+esc(OPS[op]||op||'—')+'</td>'+
+            '<td>'+esc(compteDe(t) ? nomCompte(compteDe(t)) : (OPS[op]||op||'—'))+'</td>'+
             '<td>'+esc(TYPES[t.type]||t.type)+'</td>'+
             '<td class="tnum">'+esc(t.client_tel||'—')+'</td>'+
-            '<td class="num tnum">'+usd(t.montant)+'</td>'+
-            '<td class="num tnum">'+usd(t.frais)+'</td>'+
+            '<td class="num tnum">'+argent(t.montant, devTx(t))+'</td>'+
+            '<td class="num tnum">'+argent(t.frais, devTx(t))+'</td>'+
             '<td>'+statut+'</td></tr>';
         }).join('');
       }
-      var vol=0, frais=0, ko=0;
+      var vol={}, frais={}, ko=0;
       data.forEach(function(t){
-        if(t.statut==='reussi'){ vol+=Number(t.montant||0); frais+=Number(t.frais||0); }
+        var d = devTx(t);
+        if(t.statut==='reussi'){ vol[d]=(vol[d]||0)+Number(t.montant||0); frais[d]=(frais[d]||0)+Number(t.frais||0); }
         else ko++;
       });
       $('#kNb').textContent = data.length;
-      $('#kVol').textContent = usd(vol);
-      $('#kFrais').textContent = usd(frais);
+      $('#kVol').textContent = parMonnaie(vol);
+      $('#kFrais').textContent = parMonnaie(frais);
       $('#kKo').textContent = ko;
       $('#listCount').textContent = data.length+' transaction'+(data.length>1?'s':'');
     }
@@ -146,12 +169,14 @@ Elikya.registerModule({
     $('#sCancel').addEventListener('click', function(){ soldeCard.classList.add('hidden'); });
     $('#refreshBtn').addEventListener('click', function(){ loadComptes(); loadTransactions(); });
     ['#pSel','#oSel','#tSel'].forEach(function(s){ $(s).addEventListener('change', loadTransactions); });
+    $('#fCompte').addEventListener('change', majDevForm);
 
     $('#comptes').addEventListener('click', function(e){
       var b = e.target.closest('[data-solde]'); if(!b) return;
       editCompte = comptes.filter(function(c){return String(c.id)===b.dataset.solde;})[0];
       if(!editCompte) return;
-      $('#soldeTitle').textContent = 'Corriger le solde · '+(OPS[editCompte.operateur]||editCompte.operateur);
+      $('#soldeTitle').textContent = 'Corriger le solde · '+nomCompte(editCompte);
+      $('#sDev').textContent = dev(editCompte) === 'CDF' ? 'FC' : 'USD';
       $('#sSolde').value = String(editCompte.solde);
       formCard.classList.add('hidden'); soldeCard.classList.remove('hidden');
       $('#sSolde').focus();
@@ -165,7 +190,7 @@ Elikya.registerModule({
       var res = await store.update('momo_comptes', editCompte.id, { solde: v });
       btn.disabled=false; btn.textContent='Mettre à jour';
       if(res.error){ h.toast(res.error.message); return; }
-      h.toast('Solde '+(OPS[editCompte.operateur]||'')+' mis à jour'+h.saved(res));
+      h.toast('Solde '+nomCompte(editCompte)+' mis à jour'+h.saved(res));
       soldeCard.classList.add('hidden');
       loadComptes();
     });

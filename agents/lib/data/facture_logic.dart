@@ -43,6 +43,22 @@ class LigneFacture {
   );
 }
 
+/// Lignes passées d'une monnaie à l'autre au taux du jour (taux = francs pour 1 dollar, table devises).
+/// Facturer en francs une vente saisie en dollars, ou l'inverse.
+List<LigneFacture> convertirLignes(List<LigneFacture> l, String de, String vers, num taux) {
+  if (de == vers || taux <= 0) return l;
+  num conv(num n) => arrondi2(vers == 'CDF' ? n * taux : n / taux);
+  return [
+    for (final x in l)
+      LigneFacture(
+        quantite: x.quantite,
+        description: x.description,
+        unite: x.unite,
+        prixUnitaire: conv(x.prixUnitaire),
+      ),
+  ];
+}
+
 num sousTotal(List<LigneFacture> l) => arrondi2(l.fold<num>(0, (s, x) => s + x.montant));
 num tvaDe(num sousTotal, [num taux = tauxTvaDefaut]) => arrondi2(sousTotal * taux / 100);
 

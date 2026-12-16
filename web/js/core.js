@@ -9,6 +9,9 @@ window.Elikya = (function(){
     invite: function(txt){ return window.Elikya && Elikya.readOnly ? '' : ' '+txt; },
     // suffixe de message quand une saisie a été gardée en local (hors ligne)
     saved: function(res){ return res && res.offline ? ' · hors ligne, sera synchronisé' : ' ✓'; },
+    // numéro PROVISOIRE (dossier, commande, location) : la base le remplace toujours par le vrai
+    // numéro à la suite, ELK-2026-0001 (db/numeros.sql) ; utile seulement hors ligne.
+    refProvisoire: function(serie){ return serie+'-'+Date.now().toString(36).toUpperCase(); },
     num: function(n){ return Number(n||0).toLocaleString('fr-FR'); },
     pill: function(label, kind){ return '<span class="pill '+(kind||'neutral')+'">'+label+'</span>'; },
     toast: function(m){

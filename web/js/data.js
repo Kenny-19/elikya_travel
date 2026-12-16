@@ -304,10 +304,12 @@
       for(var i=0; i<items.length; i++){
         var it = items[i], k = keyOf(it.table);
         var b = it.op === 'insert'
-          ? E.db.from(it.table).upsert(it.row, { onConflict:k })
+          ? E.db.from(it.table).upsert(it.row, { onConflict:k }).select()
           : E.db.from(it.table).update(it.patch).eq(k, it.id);
         var r = await run(b);
         if(r.net){ goOffline(); break; }
+        // la base peut compléter la ligne (numéro ELK-2026-0001…) : on garde sa version
+        if(!r.error && it.op === 'insert' && r.data && r.data[0]) await cache(it.table, [r.data[0]]);
         if(r.error && sessionExpiree(r.error)){ clair(r.error); break; }   // on garde tout en attente jusqu'à la reconnexion
         if(r.error){
           // refusé par la base (contrainte…) : on le met de côté pour que quelqu'un le voie

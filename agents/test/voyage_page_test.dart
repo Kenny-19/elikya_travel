@@ -5,6 +5,7 @@ import 'package:elikya_agents/data/data_service.dart';
 import 'package:elikya_agents/data/local_db.dart';
 import 'package:elikya_agents/data/location_logic.dart' show jourCle;
 import 'package:elikya_agents/profile.dart';
+import 'package:elikya_agents/ui/facture_ui.dart' show ouvrirFacture;
 import 'package:elikya_agents/ui/pages/voyage_page.dart';
 import 'package:elikya_agents/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -181,6 +182,36 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('Pullman'), findsOneWidget);
     expect(find.text('Voyage effectué'), findsOneWidget);
+  });
+
+  testWidgets('« Facture » visible sur chaque dossier, même pas soldé, puis « Revoir la facture »', (t) async {
+    final ouvertes = <String>[];
+    ouvrirFacture = (_, _, f) async => ouvertes.add('${f['numero']}');
+    await pump(t, vente);
+    // Patrick : il reste 320 $ → « Encaisser » ET « Facture » ; visa soldé : étape ET « Facture »
+    expect(find.text('Encaisser'), findsWidgets);
+    expect(find.widgetWithText(OutlinedButton, 'Facture'), findsNWidgets(2));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Facture').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Créer la facture'));
+    await t.pumpAndSettle();
+    final numero = '${remote.server['factures']!.single['numero']}';
+    expect(ouvertes, [numero]);
+    expect(find.widgetWithText(OutlinedButton, 'Revoir la facture'), findsOneWidget);
+    expect(find.text(numero), findsOneWidget, reason: 'le numéro est écrit sous le bouton');
+
+    // réimprimer : même facture, même numéro, rien de nouveau dans la base
+    await t.tap(find.widgetWithText(OutlinedButton, 'Revoir la facture'));
+    await t.pumpAndSettle();
+    expect(ouvertes, [numero, numero]);
+    expect(remote.server['factures'], hasLength(1));
+  });
+
+  testWidgets('dossier effectué : la facture se refait depuis « Effectués / annulés »', (t) async {
+    await pump(t, vente);
+    await t.tap(find.text('Effectués / annulés'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(OutlinedButton, 'Facture'), findsOneWidget);
   });
 
   testWidgets('nouveau dossier : champs selon le service, bouton bloqué sans client', (t) async {
