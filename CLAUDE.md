@@ -162,7 +162,9 @@ Voir `docs/roadmap.md`. Rôles ✅, app agents Flutter complète (Voyage, Caisse
 - `flutter analyze` et `flutter test` doivent passer (faux Supabase : `agents/test/fake_remote.dart`).
   Après modif de `local_db.dart` : `dart run build_runner build`.
 - **Mise à jour à distance** : l’app lit `releases/latest/download/agents.json` (au démarrage + toutes les 3 h,
-  `lib/data/mise_a_jour.dart`), propose « Mettre à jour maintenant », vérifie le SHA-256 puis lance l’installeur en `/S`
+  `lib/data/mise_a_jour.dart`). **Depuis la 1.8.1, installation AUTOMATIQUE** (`MiseAJourAuto`, `lib/ui/mise_a_jour_ui.dart`) :
+  au démarrage avant la connexion, ou app ouverte après 10 min sans clic ni touche et sans fenêtre ouverte ; un essai par lancement.
+  Le bandeau propose aussi « Mettre à jour maintenant », vérifie le SHA-256 puis lance l’installeur en `/S`
   (il attend la fermeture de l’app, installe, la relance). Publier : augmenter `version:` (le +build DOIT augmenter)
   dans `agents/pubspec.yaml`, pousser, puis `node scripts/publier-agents.js --notes "…"` (outil `gh` connecté).
   `lib/version.dart` est généré par build-installer.js (un test vérifie qu’il suit pubspec.yaml).

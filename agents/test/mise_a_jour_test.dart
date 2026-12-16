@@ -106,4 +106,99 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     await data.local.close();
   });
+
+  group('mise à jour automatique (1.8.1)', () {
+    late DataService data;
+    setUp(
+      () => data = DataService(LocalDb(NativeDatabase.memory()), FakeRemote(), probeEvery: const Duration(hours: 1)),
+    );
+    tearDown(() => data.local.close());
+
+    Future<_MajTest> lancer(WidgetTester t, {int build = 9, bool reseau = true}) async {
+      final maj = _MajTest(manifeste(build: build), reseau: reseau);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: Elk.theme(Brightness.light),
+          home: MiseAJourAuto(
+            maj: maj,
+            data: data,
+            inactivite: const Duration(minutes: 10),
+            child: const Scaffold(body: Text('Écran de connexion')),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump();
+      return maj;
+    }
+
+    testWidgets('au démarrage : nouvelle version → installée toute seule, sans clic', (t) async {
+      final maj = await lancer(t);
+      expect(find.text('Mise à jour de l’application (9.9.9)'), findsOneWidget);
+      expect(find.text('Écran de connexion'), findsNothing);
+      expect(maj.installe, isTrue);
+    });
+
+    testWidgets('au démarrage : déjà à jour → l’application s’ouvre normalement', (t) async {
+      final maj = await lancer(t, build: 8);
+      expect(find.text('Écran de connexion'), findsOneWidget);
+      expect(maj.installe, isFalse);
+    });
+
+    testWidgets('au démarrage : pas de réseau → l’application s’ouvre normalement', (t) async {
+      final maj = await lancer(t, reseau: false);
+      expect(find.text('Écran de connexion'), findsOneWidget);
+      expect(maj.installe, isFalse);
+    });
+
+    testWidgets('application ouverte : installée après 10 min sans activité, jamais pendant une saisie', (t) async {
+      final maj = await lancer(t, build: 8);
+      maj.disponible.value = Manifeste.lire(manifeste()); // trouvée par la vérification des 3 h
+
+      // l'agent travaille : chaque clic repart pour 10 minutes
+      await t.pump(const Duration(minutes: 8));
+      await t.tap(find.text('Écran de connexion'));
+      await t.pump(const Duration(minutes: 8));
+      expect(maj.installe, isFalse, reason: 'l’agent a cliqué il y a 8 minutes');
+
+      // une fenêtre de saisie est ouverte : on n'installe pas
+      showDialog<void>(
+        context: t.element(find.text('Écran de connexion')),
+        builder: (_) => const AlertDialog(content: Text('Nouveau dossier')),
+      );
+      await t.pump();
+      await t.pump(const Duration(minutes: 11));
+      expect(maj.installe, isFalse, reason: 'une saisie est ouverte');
+
+      // fenêtre fermée, poste calme 10 minutes → installation
+      Navigator.of(t.element(find.text('Nouveau dossier'))).pop();
+      await t.pump();
+      await t.pump(const Duration(minutes: 11));
+      await t.pump();
+      expect(maj.installe, isTrue);
+      expect(find.text('Mise à jour de l’application (9.9.9)'), findsOneWidget);
+    });
+  });
+}
+
+/// Mise à jour sans réseau ni installation réelle (installer() ferme l'application en vrai).
+class _MajTest extends MiseAJour {
+  _MajTest(Map<String, Object> m, {bool reseau = true})
+    : super(
+        buildActuel: 8,
+        client: MockClient((_) async {
+          if (!reseau) throw const SocketException('hors ligne');
+          return http.Response(jsonEncode(m), 200);
+        }),
+      );
+  bool installe = false;
+
+  @override
+  Future<File> telecharger(Manifeste m, Directory dossier, void Function(double) progres) async {
+    progres(1);
+    return File('installeur.exe');
+  }
+
+  @override
+  Future<void> installer(File installeur) async => installe = true;
 }

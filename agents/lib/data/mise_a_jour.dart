@@ -4,7 +4,8 @@
 //   - l'installeur  Elikya-Agents-Setup-<version>.exe
 //   - le manifeste  agents.json  {version, build, url, sha256, notes}
 // L'application lit le manifeste de la DERNIÈRE version (au démarrage puis toutes les 3 heures).
-// Si son numéro (build) est plus grand, un bandeau propose « Mettre à jour maintenant » :
+// Si son numéro (build) est plus grand, elle s'installe TOUTE SEULE (depuis la 1.8.1 : au démarrage, ou après
+// 10 min sans activité, jamais pendant une saisie — MiseAJourAuto), et un bandeau propose « Mettre à jour maintenant » :
 // téléchargement → contrôle d'intégrité (empreinte SHA-256) → installation silencieuse (/S)
 // → l'installeur ferme l'app, remplace les fichiers et la relance. Les données locales
 // (saisies hors ligne en attente) sont ailleurs et ne sont jamais touchées.

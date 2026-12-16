@@ -11,6 +11,7 @@ import 'data/local_db.dart';
 import 'data/mise_a_jour.dart';
 import 'data/remote.dart';
 import 'ui/auth_gate.dart';
+import 'ui/mise_a_jour_ui.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -49,7 +50,14 @@ class ElikyaAgentsApp extends StatelessWidget {
     locale: const Locale('fr', 'FR'),
     supportedLocales: const [Locale('fr', 'FR')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: AuthGate(data: data),
+    // mise à jour automatique : au démarrage, ou quand le poste est inactif (ui/mise_a_jour_ui.dart)
+    home: MiseAJour.instance == null
+        ? AuthGate(data: data)
+        : MiseAJourAuto(
+            maj: MiseAJour.instance!,
+            data: data,
+            child: AuthGate(data: data),
+          ),
   );
 }
 
