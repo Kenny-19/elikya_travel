@@ -1,6 +1,7 @@
 // « Facture » sur une commande, un dossier voyage ou une location :
 // - déjà facturée → on rouvre la même facture (même numéro, contenu figé) ;
 // - sinon : aperçu (lignes, sous-total, TVA 16 %, total) + N° d'appel d'offre facultatif → « Créer la facture ».
+//   TVA : comprise dans le prix saisi par défaut (total = prix saisi), ou en plus, ou sans (pastilles, ModeTva).
 //   La facture peut être faite en dollars ou en francs (montants convertis au taux du jour, table devises).
 //   Le numéro (EG001-06-2026) est donné par la base : il faut internet pour créer une facture.
 // Le PDF est enregistré sur le Bureau, dossier « Elikya factures » (numéro + date dans le nom), puis ouvert.
@@ -108,25 +109,29 @@ class _FactureDialogState extends State<_FactureDialog> {
   final _appel = TextEditingController();
   bool busy = false;
   late String devise = widget.devise; // monnaie de la facture
+  ModeTva modeTva = ModeTva.comprise; // par défaut : la TVA est déjà dans le prix saisi
 
-  List<LigneFacture> get _lignes => convertirLignes(widget.lignes, widget.devise, devise, widget.tauxCdf ?? 0);
+  CalculFacture get _calcul =>
+      calculerFacture(convertirLignes(widget.lignes, widget.devise, devise, widget.tauxCdf ?? 0), modeTva);
 
   Future<void> _creer() async {
     if (!widget.data.online) {
       return toast(context, 'Il faut internet pour créer une facture : son numéro officiel vient de la base en ligne.');
     }
     setState(() => busy = true);
-    final st = sousTotal(_lignes);
+    final c = _calcul;
     final res = await widget.data.insert('factures', {
       'source_type': widget.sourceType,
       'source_id': widget.sourceId,
       'client_id': widget.clientId,
       'client_nom': widget.clientNom,
       'appel_offre': _appel.text.trim().isEmpty ? null : _appel.text.trim(),
-      'lignes': [for (final l in _lignes) l.toJson()],
+      'lignes': [for (final l in c.lignes) l.toJson()],
       'devise': devise,
-      'sous_total': st,
-      'taux_tva': tauxTvaDefaut,
+      'sous_total': c.sousTotal,
+      'taux_tva': c.taux,
+      'tva_comprise': c.comprise,
+      'total': c.total, // gardé par la base si la TVA est comprise (db/factures_tva.sql)
       'agent_id': widget.profile.userId,
     });
     if (!mounted) return;
@@ -144,7 +149,7 @@ class _FactureDialogState extends State<_FactureDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final lignes = _lignes, st = sousTotal(lignes), tva = tvaDe(st);
+    final c = _calcul, lignes = c.lignes;
     final muted = Theme.of(context).hintColor;
     String m(num n) => montantFacture(n, devise);
     final choix = (widget.tauxCdf ?? 0) > 0;
@@ -192,6 +197,25 @@ class _FactureDialogState extends State<_FactureDialog> {
                     ),
                   ),
               ],
+              const SizedBox(height: 12),
+              const Text('TVA :', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  for (final t in libellesTva.entries)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                        child: Text(t.value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                      ),
+                      selected: modeTva == t.key,
+                      onSelected: (_) => setState(() => modeTva = t.key),
+                    ),
+                ],
+              ),
               const SizedBox(height: 10),
               for (final l in lignes)
                 Padding(
@@ -210,9 +234,12 @@ class _FactureDialogState extends State<_FactureDialog> {
                   ),
                 ),
               const Divider(),
-              _total('Sous-total (hors taxe)', m(st)),
-              _total('TVA $tauxTvaDefaut %', m(tva)),
-              _total('Total à payer', m(st + tva), fort: true),
+              _total('Sous-total (hors taxe)', m(c.sousTotal)),
+              _total(
+                modeTva == ModeTva.sans ? 'Sans TVA' : 'TVA ${c.taux} %${c.comprise ? ' (comprise)' : ''}',
+                m(c.tva),
+              ),
+              _total('Total à payer', m(c.total), fort: true),
               const SizedBox(height: 14),
               TextField(
                 controller: _appel,

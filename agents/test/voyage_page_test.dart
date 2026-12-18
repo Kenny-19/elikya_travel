@@ -227,4 +227,33 @@ void main() {
     final b = t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Enregistrer'));
     expect(b.onPressed, isNull);
   });
+
+  testWidgets('billet pour 2 personnes : noms + prix par personne → total 2 × prix', (t) async {
+    await pump(t, vente);
+    await t.tap(find.byIcon(Icons.more_vert).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Modifier le dossier'));
+    await t.pumpAndSettle();
+    expect(find.text('Combien de voyageurs ?'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Prix'), findsOneWidget, reason: 'une seule personne');
+
+    await t.tap(find.byTooltip('Un voyageur de plus'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Voyageur 1 (vide = le client)'), findsOneWidget);
+    final prix = find.widgetWithText(TextFormField, 'Prix par personne');
+    expect(prix, findsOneWidget);
+    // tant que le 2e nom manque, on ne peut pas enregistrer
+    expect(find.text('Écrivez le nom de chaque voyageur.'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Voyageur 2 : nom complet'), 'Marie Mwamba');
+    await t.enterText(prix, '560');
+    await t.pumpAndSettle();
+    expect(find.textContaining('Total du dossier : 2 ×'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Enregistrer'));
+    await t.pumpAndSettle();
+
+    final d = remote.server['dossiers']!.firstWhere((x) => x['id'] == 'd1');
+    expect(d['montant'], 1120);
+    expect(d['passager'], 'Patrick Mwamba\nMarie Mwamba', reason: 'voyageur 1 vide = le client');
+    expect(find.textContaining('2 voyageurs : Patrick Mwamba, Marie Mwamba'), findsOneWidget);
+  });
 }

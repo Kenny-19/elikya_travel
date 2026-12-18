@@ -80,7 +80,10 @@ Elikya.registerModule({
       else if(d.type === 'hotel'){ if(d.hotel) p.push(d.hotel); if(d.date_depart) p.push('du '+dLong(d.date_depart)+(d.date_retour ? ' au '+dLong(d.date_retour) : '')); }
       else { if(d.date_depart) p.push('départ '+dLong(d.date_depart)+(d.date_retour ? ' · retour '+dLong(d.date_retour) : (d.type === 'billet' ? ' · aller simple' : ''))); if(d.compagnie) p.push(d.compagnie); }
       if(d.reference) p.push('réf. '+d.reference);
-      if(d.passager) p.push('voyageur : '+d.passager);
+      // voyageurs : un nom par ligne (plusieurs personnes sur le même billet, prix par personne × nombre)
+      var vs = String(d.passager || '').split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
+      if(vs.length === 1) p.push('voyageur : '+vs[0]);
+      if(vs.length > 1) p.push(vs.length+' voyageurs : '+vs.join(', '));
       return p.join(' · ');
     }
 

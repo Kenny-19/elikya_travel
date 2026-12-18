@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:elikya_agents/data/data_service.dart';
 import 'package:elikya_agents/data/facture_logic.dart';
 import 'package:elikya_agents/data/local_db.dart';
+import 'package:elikya_agents/data/voyage_logic.dart';
 import 'package:elikya_agents/profile.dart';
 import 'package:elikya_agents/ui/facture_pdf.dart';
 import 'package:elikya_agents/ui/facture_ui.dart';
@@ -39,6 +40,46 @@ void main() {
     expect(montantFacture(4495, 'USD'), '\$ 4 495,00');
     expect(montantFacture(280000, 'CDF'), '280 000,00 FC');
     expect(dateFacture(DateTime(2026, 6, 9)), 'Mardi, le 09 Juin 2026');
+  });
+
+  test('TVA comprise (par défaut) : le total = le prix saisi ; en plus ; sans', () {
+    const l = [LigneFacture(quantite: 5, description: 'Téléphone', unite: 'PC', prixUnitaire: 775)];
+    final c = calculerFacture(l, ModeTva.comprise);
+    expect(c.total, 3875, reason: 'le client paie le prix saisi');
+    expect(c.lignes.single.prixUnitaire, 668.10, reason: '775 ÷ 1,16 = prix hors taxe');
+    expect(c.sousTotal, 3340.5);
+    expect(c.tva, 534.5);
+    expect(c.comprise, isTrue);
+
+    final p = calculerFacture(l, ModeTva.enPlus);
+    expect([p.sousTotal, p.tva, p.total, p.comprise], [3875, 620, 4495, false]);
+
+    final s = calculerFacture(l, ModeTva.sans);
+    expect([s.sousTotal, s.taux, s.tva, s.total], [3875, 0, 0, 3875]);
+  });
+
+  test('billet pour 2 personnes : une ligne par voyageur au prix par personne', () {
+    final d = {
+      'type': 'billet',
+      'destination': 'Lubumbashi → Kinshasa',
+      'passager': 'Jean Mukendi\nMarie Mukendi',
+      'reference': 'LAQWNE',
+      'montant': 1120,
+    };
+    expect(voyageursDe(d), ['Jean Mukendi', 'Marie Mukendi']);
+    expect(nbPersonnes(d), 2);
+    expect(prixParPersonne(d), 560);
+    final l = lignesDossier(d);
+    expect(l, hasLength(2));
+    expect(l[0].description, 'Billet d’avion · Lubumbashi → Kinshasa · voyageur : Jean Mukendi · réf. LAQWNE');
+    expect(l[1].description, 'Billet d’avion · Lubumbashi → Kinshasa · voyageur : Marie Mukendi · réf. LAQWNE');
+    expect([l[0].prixUnitaire, l[1].prixUnitaire], [560, 560]);
+    expect(sousTotal(l), 1120);
+
+    // 3 personnes, 100 $ : les centimes d'arrondi vont au dernier, la somme reste juste
+    final t = lignesDossier({'type': 'visa', 'pays': 'Zambie', 'passager': 'A\nB\nC', 'montant': 100});
+    expect([for (final x in t) x.prixUnitaire], [33.33, 33.33, 33.34]);
+    expect(nbPersonnes({'passager': null}), 1, reason: 'ancien dossier : le client voyage seul');
   });
 
   test('voyage et location : une ligne claire', () {
@@ -184,11 +225,38 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    testWidgets('« Facture » : aperçu HT + TVA, numéro EG…, puis la même facture est rouverte', (t) async {
+    testWidgets('par défaut la TVA est comprise : total de la facture = prix saisi', (t) async {
+      await pump(t);
+      await t.tap(find.text('Facture'));
+      await t.pumpAndSettle();
+      expect(find.text('TVA 16 % (comprise)'), findsOneWidget);
+      expect(find.text(montantFacture(3875, 'USD')), findsOneWidget, reason: 'total = prix saisi');
+      await t.tap(find.text('Créer la facture'));
+      await t.pumpAndSettle();
+      final f = remote.server['factures']!.single;
+      expect([f['sous_total'], f['tva'], f['total'], f['tva_comprise']], [3340.5, 534.5, 3875, true]);
+      expect((f['lignes'] as List).single['prix_unitaire'], 668.10);
+    });
+
+    testWidgets('« Sans TVA » : taux 0', (t) async {
+      await pump(t);
+      await t.tap(find.text('Facture'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sans TVA').first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Créer la facture'));
+      await t.pumpAndSettle();
+      final f = remote.server['factures']!.single;
+      expect([f['sous_total'], f['taux_tva'], f['tva'], f['total']], [3875, 0, 0, 3875]);
+    });
+
+    testWidgets('« TVA en plus » : aperçu HT + TVA, numéro EG…, puis la même facture est rouverte', (t) async {
       await pump(t);
       await t.tap(find.text('Facture'));
       await t.pumpAndSettle();
       expect(find.text('Faire la facture'), findsOneWidget);
+      await t.tap(find.text('TVA en plus du prix'));
+      await t.pumpAndSettle();
       expect(find.text(montantFacture(4495, 'USD')), findsOneWidget, reason: 'total TTC dans l’aperçu');
       await t.enterText(find.widgetWithText(TextField, 'N° d’appel d’offre (facultatif)'), 'AO-2026-14');
       await t.tap(find.text('Créer la facture'));
@@ -217,6 +285,7 @@ void main() {
       await t.tap(find.text('Facture'));
       await t.pumpAndSettle();
       await t.tap(find.text('Francs (FC)'));
+      await t.tap(find.text('TVA en plus du prix'));
       await t.pumpAndSettle();
       expect(find.textContaining('Converti au taux du jour'), findsOneWidget);
       expect(find.text(montantFacture(4495 * 2800, 'CDF')), findsOneWidget, reason: 'total TTC en FC');

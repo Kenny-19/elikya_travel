@@ -31,7 +31,7 @@ Elikya.registerModule({
     var cdf = null, comptes = [], produits = [], vehicules = [], nbComptes = null, params = {};
     // coordonnées imprimées sur les factures (table parametres) — saisies ici, jamais dans le code (dépôt public)
     var COORD = [['raison_sociale','Nom de la société'],['ville','Pays / province / ville'],['adresse','Adresse'],
-      ['id_nat','ID. NAT.'],['rccm','R.C.C.M'],['nif','NIF'],['email','E-mail'],['telephones','Téléphones'],
+      ['id_nat','ID. NAT.'],['rccm','R.C.C.M'],['nif','NIF'],['nie','NIE (sur le sceau)'],['email','E-mail'],['telephones','Téléphones'],
       ['banque','Banque'],['compte_intitule','Intitulé du compte'],['compte_numero','Numéro de compte']];
 
     async function load(){

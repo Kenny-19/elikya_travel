@@ -1,7 +1,8 @@
 // Factures : contenu (lignes, montants) d'une facture à partir d'une commande, d'un dossier voyage
 // ou d'une location. Fonctions PURES (testées : test/facture_test.dart).
-// Les montants saisis dans l'app sont HORS TAXE ; la TVA (16 %) s'ajoute. La base recalcule
-// TVA et total (db/factures.sql) : ici c'est pour l'aperçu avant d'enregistrer.
+// TVA (16 %) : par défaut COMPRISE dans le prix saisi (le total de la facture = le prix saisi) ;
+// l'agent peut choisir « TVA en plus » ou « Sans TVA » (ModeTva). La base calcule la TVA
+// (db/factures.sql, db/factures_tva.sql) : ici c'est pour l'aperçu et ce qu'on envoie.
 import 'package:intl/intl.dart';
 
 import 'local_db.dart';
@@ -59,6 +60,51 @@ List<LigneFacture> convertirLignes(List<LigneFacture> l, String de, String vers,
   ];
 }
 
+/// Comment la TVA s'applique au prix saisi.
+enum ModeTva { comprise, enPlus, sans }
+
+const libellesTva = {
+  ModeTva.comprise: 'TVA comprise dans le prix',
+  ModeTva.enPlus: 'TVA en plus du prix',
+  ModeTva.sans: 'Sans TVA',
+};
+
+/// Ce que montre et enregistre la facture : lignes HORS TAXE, sous-total, taux, TVA, total.
+class CalculFacture {
+  const CalculFacture(this.lignes, this.sousTotal, this.taux, this.tva, this.total, this.comprise);
+  final List<LigneFacture> lignes;
+  final num sousTotal, taux, tva, total;
+  final bool comprise;
+}
+
+/// [saisies] = lignes au prix saisi par l'agent.
+/// - comprise : total = prix saisi ; chaque prix est ramené hors taxe (÷ 1,16), la TVA est la différence ;
+/// - enPlus : prix saisi = hors taxe, + TVA ;
+/// - sans : taux 0.
+CalculFacture calculerFacture(List<LigneFacture> saisies, ModeTva mode, [num taux = tauxTvaDefaut]) {
+  switch (mode) {
+    case ModeTva.sans:
+      final st = sousTotal(saisies);
+      return CalculFacture(saisies, st, 0, 0, st, false);
+    case ModeTva.enPlus:
+      final st = sousTotal(saisies), tva = tvaDe(st, taux);
+      return CalculFacture(saisies, st, taux, tva, arrondi2(st + tva), false);
+    case ModeTva.comprise:
+      final total = sousTotal(saisies);
+      final ht = [
+        for (final l in saisies)
+          LigneFacture(
+            quantite: l.quantite,
+            description: l.description,
+            unite: l.unite,
+            prixUnitaire: arrondi2(l.prixUnitaire * 100 / (100 + taux)),
+          ),
+      ];
+      final st = sousTotal(ht);
+      return CalculFacture(ht, st, taux, arrondi2(total - st), total, true);
+  }
+}
+
 num sousTotal(List<LigneFacture> l) => arrondi2(l.fold<num>(0, (s, x) => s + x.montant));
 num tvaDe(num sousTotal, [num taux = tauxTvaDefaut]) => arrondi2(sousTotal * taux / 100);
 
@@ -82,8 +128,10 @@ List<LigneFacture> lignesCommande(List<JsonRow> lignes, List<JsonRow> produits) 
     }(),
 ];
 
-/// Dossier voyage : une ligne (service, destination, dates, voyageur, compagnie, référence).
+/// Dossier voyage : une ligne par voyageur (service, destination, dates, compagnie, voyageur, référence),
+/// au prix par personne ; une seule ligne si le client voyage seul.
 List<LigneFacture> lignesDossier(JsonRow d) {
+  final voyageurs = voyageursDe(d);
   final morceaux = <String>[
     typesDossier[d['type']] ?? '${d['type'] ?? 'Service'}',
     if ('${d['destination'] ?? ''}'.trim().isNotEmpty) '${d['destination']}',
@@ -94,11 +142,25 @@ List<LigneFacture> lignesDossier(JsonRow d) {
           ? 'du ${_jour(d['date_depart'])} au ${_jour(d['date_retour'])}'
           : 'le ${_jour(d['date_depart'])}',
     if ('${d['compagnie'] ?? ''}'.trim().isNotEmpty) '${d['compagnie']}',
-    if ('${d['passager'] ?? ''}'.trim().isNotEmpty) 'voyageur : ${d['passager']}',
-    if ('${d['reference'] ?? ''}'.trim().isNotEmpty) 'réf. ${d['reference']}',
   ];
+  final ref = '${d['reference'] ?? ''}'.trim().isNotEmpty ? ' · réf. ${d['reference']}' : '';
+  final total = _num(d['montant']);
+  if (voyageurs.length <= 1) {
+    final v = voyageurs.isEmpty ? '' : ' · voyageur : ${voyageurs.first}';
+    return [
+      LigneFacture(quantite: 1, description: '${morceaux.join(' · ')}$v$ref', unite: 'Forfait', prixUnitaire: total),
+    ];
+  }
+  // prix par personne ; le dernier voyageur prend les centimes d'arrondi (la somme = le montant du dossier)
+  final prix = arrondi2(total / voyageurs.length);
   return [
-    LigneFacture(quantite: 1, description: morceaux.join(' · '), unite: 'Forfait', prixUnitaire: _num(d['montant'])),
+    for (var i = 0; i < voyageurs.length; i++)
+      LigneFacture(
+        quantite: 1,
+        description: '${morceaux.join(' · ')} · voyageur : ${voyageurs[i]}$ref',
+        unite: 'Pers.',
+        prixUnitaire: i < voyageurs.length - 1 ? prix : arrondi2(total - prix * (voyageurs.length - 1)),
+      ),
   ];
 }
 

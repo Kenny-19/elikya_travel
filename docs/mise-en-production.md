@@ -26,6 +26,11 @@ même les anciennes versions de l’app reçoivent le bon numéro.
 tout le fichier → Run (doit lister 6 comptes : Airtel, Orange, M-Pesa × USD / CDF). Les comptes existants restent
 en dollars ; les 3 comptes en francs démarrent à 0 : saisir leurs soldes dans **Mise en route → 2. Soldes**.
 
+## 1 quinquies. TVA comprise dans le prix — `db/factures_tva.sql`
+**D'abord** ce script (Supabase → SQL Editor → coller tout le fichier → Run, doit afficher la ligne `tva_comprise`),
+**puis** publier l'app 1.8.2 : sans la colonne, l'app 1.8.2 ne peut pas créer de facture. Par défaut, le prix saisi
+contient déjà la TVA (16 %) : le total de la facture = le prix saisi. Au choix sur chaque facture : « TVA en plus » ou « Sans TVA ».
+
 ## Plus tard, si on le décide : temps réel — `db/realtime.sql`
 Pas nécessaire au démarrage : sans ce script, l’app et le site se mettent à jour toutes les 30 secondes.
 Le lancer (Supabase → SQL Editor → Run) allume le temps réel : tout s’actualise en ~1 seconde et la charge

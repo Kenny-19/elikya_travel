@@ -89,8 +89,17 @@ class FakeRemote implements Remote {
       final mois = '${n.month.toString().padLeft(2, '0')}-${n.year}';
       final rang = _t(table).where((x) => '${x['numero']}'.endsWith(mois)).length + 1;
       final st = row['sous_total'] as num, taux = (row['taux_tva'] ?? 16) as num;
-      final tva = (st * taux).round() / 100;
-      row = {...row, 'numero': 'EG${rang.toString().padLeft(3, '0')}-$mois', 'tva': tva, 'total': st + tva};
+      // db/factures_tva.sql : TVA comprise → la base garde le total envoyé, TVA = total − sous-total
+      final comprise = row['tva_comprise'] == true && row['total'] is num && (row['total'] as num) >= st;
+      final total = comprise ? row['total'] as num : st + (st * taux).round() / 100;
+      final tva = ((total - st) * 100).round() / 100;
+      row = {
+        ...row,
+        'numero': 'EG${rang.toString().padLeft(3, '0')}-$mois',
+        'tva': tva,
+        'total': total,
+        'tva_comprise': comprise,
+      };
     }
     row = _numero(table, row);
     _t(table).add({...row});

@@ -101,3 +101,17 @@ bool departProcheNonSolde(JsonRow d, EtatPaiement p, DateTime aujourdhui, {int j
   final n = joursAvantDepart(d, aujourdhui);
   return n != null && n >= 0 && n <= jours;
 }
+
+/// Voyageurs d'un dossier : un nom par ligne dans la colonne « passager »
+/// (vide = le client voyage seul ; un seul nom = l'ancien « voyageur si ce n'est pas le client »).
+List<String> voyageursDe(JsonRow d) =>
+    '${d['passager'] ?? ''}'.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+
+/// Nombre de personnes sur le dossier (au moins 1). Le montant du dossier = prix par personne × ce nombre.
+int nbPersonnes(JsonRow d) {
+  final n = voyageursDe(d).length;
+  return n < 1 ? 1 : n;
+}
+
+/// Prix par personne (montant du dossier ÷ nombre de personnes).
+num prixParPersonne(JsonRow d) => _r2(_num(d['montant']) / nbPersonnes(d));

@@ -415,7 +415,9 @@ class _LigneDossier extends StatelessWidget {
         if (d['compagnie'] != null) parts.add('${d['compagnie']}');
     }
     if (d['reference'] != null) parts.add('réf. ${d['reference']}');
-    if (d['passager'] != null) parts.add('voyageur : ${d['passager']}');
+    final voyageurs = voyageursDe(d);
+    if (voyageurs.length == 1) parts.add('voyageur : ${voyageurs.first}');
+    if (voyageurs.length > 1) parts.add('${voyageurs.length} voyageurs : ${voyageurs.join(', ')}');
     return parts.join(' · ');
   }
 
@@ -796,8 +798,12 @@ class _DossierDialogState extends State<_DossierDialog> {
   late final _hotel = TextEditingController(text: '${d?['hotel'] ?? ''}');
   late final _compagnie = TextEditingController(text: '${d?['compagnie'] ?? ''}');
   late final _reference = TextEditingController(text: '${d?['reference'] ?? ''}');
-  late final _passager = TextEditingController(text: '${d?['passager'] ?? ''}');
-  late final _montant = TextEditingController(text: d == null ? '' : '${d!['montant'] ?? ''}');
+  // un champ par voyageur (un seul = facultatif, vide = le client) ; enregistrés un par ligne dans « passager »
+  late final List<TextEditingController> _voyageurs = [
+    for (final v in d == null || voyageursDe(d!).isEmpty ? [''] : voyageursDe(d!)) TextEditingController(text: v),
+  ];
+  // prix PAR PERSONNE ; le montant du dossier = prix × nombre de voyageurs
+  late final _montant = TextEditingController(text: d == null ? '' : '${prixParPersonne(d!)}');
   late final _acompte = TextEditingController();
   late String? depart = d?['date_depart'] as String?, retour = d?['date_retour'] as String?;
   late bool allerSimple = d != null && d!['type'] == 'billet' && d!['date_retour'] == null && d!['date_depart'] != null;
@@ -808,6 +814,7 @@ class _DossierDialogState extends State<_DossierDialog> {
       (widget.devises.where((x) => x['code'] == 'USD').firstOrNull ?? widget.devises.firstOrNull)?['id'];
   bool acompte = false, busy = false;
   String modeAcompte = 'especes';
+  String get _codeDevise => '${widget.devises.where((x) => x['id'] == devise).firstOrNull?['code'] ?? 'USD'}';
 
   Future<void> _choisirDate(bool estDepart) async {
     final now = DateTime.now();
@@ -875,8 +882,22 @@ class _DossierDialogState extends State<_DossierDialog> {
     });
   }
 
+  void _nombreVoyageurs(int n) => setState(() {
+    while (_voyageurs.length < n) {
+      _voyageurs.add(TextEditingController());
+    }
+    while (_voyageurs.length > n) {
+      _voyageurs.removeLast().dispose();
+    }
+  });
+
+  num get _totalDossier => ((parseAmount(_montant.text) ?? 0) * _voyageurs.length * 100).round() / 100;
+
   String? get _probleme {
     if (clientId == null) return 'Choisissez le client.';
+    if (_voyageurs.length > 1 && _voyageurs.skip(1).any((c) => c.text.trim().isEmpty)) {
+      return 'Écrivez le nom de chaque voyageur.';
+    }
     if (type == 'visa' && _pays.text.trim().isEmpty) return 'Indiquez le pays du visa.';
     if (type != 'visa' && _dest.text.trim().isEmpty && _hotel.text.trim().isEmpty) {
       return type == 'hotel' ? 'Indiquez l’hôtel ou la ville.' : 'Indiquez la destination.';
@@ -885,6 +906,24 @@ class _DossierDialogState extends State<_DossierDialog> {
   }
 
   String? _opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+
+  /// Noms des voyageurs, un par ligne. Plusieurs voyageurs et premier nom vide → c'est le client.
+  String? _passagers() {
+    final noms = [for (final c in _voyageurs) c.text.trim()];
+    if (noms.length > 1 && noms.first.isEmpty) {
+      noms[0] = '${clients.where((c) => c['id'] == clientId).firstOrNull?['nom'] ?? ''}'.trim();
+    }
+    final l = noms.where((n) => n.isNotEmpty).toList();
+    return l.isEmpty ? null : l.join('\n');
+  }
+
+  @override
+  void dispose() {
+    for (final c in _voyageurs) {
+      c.dispose();
+    }
+    super.dispose();
+  }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate() || _probleme != null) return;
@@ -897,11 +936,11 @@ class _DossierDialogState extends State<_DossierDialog> {
       'hotel': type == 'hotel' ? _opt(_hotel) : null,
       'compagnie': {'billet', 'assurance', 'package'}.contains(type) ? _opt(_compagnie) : null,
       'reference': _opt(_reference),
-      'passager': _opt(_passager),
+      'passager': _passagers(),
       'date_depart': depart,
       'date_retour': type == 'visa' || (type == 'billet' && allerSimple) ? null : retour,
       'etape_visa': type == 'visa' ? etape : null,
-      'montant': parseAmount(_montant.text) ?? 0,
+      'montant': _totalDossier,
       'devise_id': devise,
       // on ne touche pas à « effectué » / « annulé » depuis ce formulaire
       if (d == null || {'devis', 'confirme'}.contains(avancement(d!))) 'statut': statut,
@@ -1002,10 +1041,44 @@ class _DossierDialogState extends State<_DossierDialog> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: _passager,
-                  decoration: const InputDecoration(labelText: 'Voyageur, si ce n’est pas le client (facultatif)'),
+                Row(
+                  children: [
+                    const Text('Combien de voyageurs ?', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 12),
+                    IconButton.outlined(
+                      tooltip: 'Un voyageur de moins',
+                      onPressed: _voyageurs.length > 1 ? () => _nombreVoyageurs(_voyageurs.length - 1) : null,
+                      icon: const Icon(Icons.remove),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Text(
+                        '${_voyageurs.length}',
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton.outlined(
+                      tooltip: 'Un voyageur de plus',
+                      onPressed: _voyageurs.length < 20 ? () => _nombreVoyageurs(_voyageurs.length + 1) : null,
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 8),
+                for (var i = 0; i < _voyageurs.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: TextField(
+                      controller: _voyageurs[i],
+                      decoration: InputDecoration(
+                        labelText: _voyageurs.length == 1
+                            ? 'Voyageur, si ce n’est pas le client (facultatif)'
+                            : i == 0
+                            ? 'Voyageur 1 (vide = le client)'
+                            : 'Voyageur ${i + 1} : nom complet',
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 const Etape('3', 'Détails'),
                 ...switch (type) {
@@ -1093,11 +1166,23 @@ class _DossierDialogState extends State<_DossierDialog> {
                 const SizedBox(height: 16),
                 const Etape('4', 'Prix et statut'),
                 formGrid([
-                  AmountField(controller: _montant, label: 'Prix total', allowZero: true),
+                  AmountField(
+                    controller: _montant,
+                    label: _voyageurs.length > 1 ? 'Prix par personne' : 'Prix',
+                    allowZero: true,
+                  ),
                   dropdown<Object?>('Devise', devise, {
                     for (final x in widget.devises) x['id']: '${x['code']}',
                   }, (v) => setState(() => devise = v)),
                 ]),
+                if (_voyageurs.length > 1 && (parseAmount(_montant.text) ?? 0) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Total du dossier : ${_voyageurs.length} × ${Elk.money(parseAmount(_montant.text)!, _codeDevise)} = ${Elk.money(_totalDossier, _codeDevise)}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                  ),
                 if (d == null || {'devis', 'confirme'}.contains(avancement(d!))) ...[
                   const SizedBox(height: 10),
                   SegmentedButton<String>(

@@ -40,6 +40,7 @@ db/momo_soldes.sql      # mobile money : le solde des opérateurs suit les opér
 db/momo_fc.sql          # mobile money en FRANCS : un compte par opérateur ET par monnaie (momo_comptes.devise_id), l'opération prend la monnaie de son compte (déclencheur)
 db/stock_auto.sql       # fourniture : le stock baisse tout seul quand une commande passe « livrée » (déclencheur)
 db/factures.sql         # FACTURES : table + numéro EG001-MM-AAAA donné par la base (déclencheur), TVA 16 % calculée, coordonnées dans parametres
+db/factures_tva.sql     # FACTURES : TVA COMPRISE dans le prix par défaut (colonne tva_comprise : la base garde le total envoyé, TVA = total − sous-total)
 db/numeros.sql          # NUMÉROS dossiers / commandes / locations donnés par la base (ELK-2026-0001, CMD-…, LOC-…, compteur par année) ; les applis envoient un numéro provisoire (refProvisoire) que la base remplace toujours
 db/realtime.sql         # TEMPS RÉEL (facultatif, interrupteur temps_reel) : tables ajoutées à la publication supabase_realtime (la base prévient les applis)
 db/nettoyage_prod.sql   # MISE EN PROD : vide les données de test + signal « nouveau départ » (parametres.donnees_version) — cf. docs/mise-en-production.md
@@ -67,7 +68,7 @@ docs/                   # architecture.md, roadmap.md, mise-en-production.md, Gu
 ```
 
 ## Comment lancer (dev)
-1. Appliquer dans Supabase (SQL Editor → Run), dans l'ordre : `db/schema.sql`, `db/roles.sql`, `db/location.sql`, `db/voyage.sql`, `db/momo_soldes.sql`, `db/momo_fc.sql`, `db/stock_auto.sql`, `db/factures.sql`, `db/numeros.sql`, puis `db/superadmin.sql` (et plus tard, si on le décide, `db/realtime.sql`).
+1. Appliquer dans Supabase (SQL Editor → Run), dans l'ordre : `db/schema.sql`, `db/roles.sql`, `db/location.sql`, `db/voyage.sql`, `db/momo_soldes.sql`, `db/momo_fc.sql`, `db/stock_auto.sql`, `db/factures.sql`, `db/factures_tva.sql`, `db/numeros.sql`, puis `db/superadmin.sql` (et plus tard, si on le décide, `db/realtime.sql`).
 2. Créer un utilisateur : Supabase → Authentication → Users → Add user (Auto Confirm), avec le
    **même e-mail** qu'une fiche `users` (ex. `dg@elikyagroup.cd` pour le site), puis relancer `db/roles.sql`.
 3. `cp web/config.example.js web/config.js` puis coller la **clé anon** (Settings → API).
@@ -147,10 +148,11 @@ Voir `docs/roadmap.md`. Rôles ✅, app agents Flutter complète (Voyage, Caisse
   qui coupe le texte (zoom Windows), statut toujours écrit.
 - Briques communes dans `agents/lib/ui/widgets.dart` (PageHeader, Kpi, TableCard, AmountField, dropdown, toast).
 - **Factures** (commandes, dossiers voyage, locations ; jamais le mobile money) : bouton « Facture » → `faireFacture`
-  (`lib/ui/facture_ui.dart`), contenu figé (`lib/data/facture_logic.dart`, montants saisis = HT, + TVA 16 %), PDF modèle papier
+  (`lib/ui/facture_ui.dart`), contenu figé (`lib/data/facture_logic.dart`) ; **TVA 16 % COMPRISE dans le prix saisi par défaut** (total = prix saisi, lignes ramenées HT ÷ 1,16), ou « TVA en plus » / « Sans TVA » (pastilles, `ModeTva`, `calculerFacture`), PDF modèle papier
   (`lib/ui/facture_pdf.dart`) enregistré sur le **Bureau**, dossier `Elikya factures`, nommé `EG001-12-2026 - 10-12-2026.pdf`
   (numéro + date, traçabilité ; vrai Bureau lu dans le registre, OneDrive compris) ; une facture par transaction (refaire = rouvrir).
   Facture en **dollars ou en francs** au choix (pastilles dans l’aperçu ; `convertirLignes`, taux CDF de la table `devises`).
+  **Plusieurs voyageurs** par dossier : noms un par ligne dans `dossiers.passager` (`voyageursDe`, `nbPersonnes`, `prixParPersonne` dans `voyage_logic.dart`) ; l’agent saisit le **prix par personne**, `montant` = prix × nombre ; facture = **une ligne par voyageur**.
   Voyage : bouton « Facture » **toujours visible** sur un dossier facturable (à côté d’« Encaisser »), « Revoir la facture » + numéro une fois émise.
   Il faut internet pour créer (le numéro vient de la base). Coordonnées et banque imprimées = table `parametres`, saisies dans
   « Mise en route » (étape 6) — **jamais** de numéro de compte, e-mail ou téléphone dans le dépôt (public). Site : page `factures.js` (liste du mois, aperçu imprimable).

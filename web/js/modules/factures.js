@@ -27,7 +27,7 @@ Elikya.registerModule({
 
     root.innerHTML =
       '<div class="phead"><div><div class="eyebrow">Pilotage · Direction</div><h1 class="pf">Factures</h1>'+
-        '<p>Toutes les factures faites par les agents (fourniture, voyage, location). Montants hors taxe + TVA.</p></div>'+
+        '<p>Toutes les factures faites par les agents (fourniture, voyage, location). TVA 16 % (en général comprise dans le prix).</p></div>'+
         '<div class="toolbar" style="margin:0"><input type="month" id="mois"><button class="btn" id="refreshBtn">↻</button></div></div>'+
       '<div class="row tiles-auto" id="tiles" style="margin-bottom:14px"></div>'+
       '<div class="chips" id="chips" style="margin-bottom:12px"></div>'+
@@ -78,6 +78,13 @@ Elikya.registerModule({
       }).join('') : '<tr><td colspan="6" style="padding:22px;text-align:center;color:var(--muted)">Aucune facture ce mois-ci.</td></tr>';
     }
 
+    // sceau d'Elikya (cadre bleu) : lignes lues dans parametres — jamais dans le code (dépôt public)
+    function sceau(){
+      var l = [params.adresse ? String(params.adresse).toUpperCase() : '', params.rccm ? 'RCCM: '+params.rccm : '',
+        params.id_nat ? 'ID.NAT: '+params.id_nat : '', params.nie ? 'NIE: '+params.nie : (params.nif ? 'NIF: '+params.nif : '')].filter(Boolean);
+      return l.length ? '<div class="fact-sceau"><b>ELIKYA</b>'+l.map(function(s){ return '<span>'+esc(s)+'</span>'; }).join('')+'</div>' : '';
+    }
+
     function papier(f){
       var p = function(k){ return esc(params[k] || ''); };
       var lignes = (f.lignes || []).map(function(l){
@@ -101,7 +108,7 @@ Elikya.registerModule({
           '<div><span>Taux T.V.A:</span><b>'+(taux % 1 ? taux : Math.round(taux))+'%</b></div>'+
           '<div><span>T.V.A.:</span><b>'+montant(f.tva, f.devise)+'</b></div>'+
           '<div class="fort"><span>TOTAL GÉNÉRAL</span><b>'+montant(f.total, f.devise)+'</b></div></div>'+
-        '<div class="fact-signe">LA DIRECTION</div>'+
+        '<div class="fact-signe">LA DIRECTION'+sceau()+'</div>'+
         (params.banque ? '<div class="fact-banque"><b>Détails bancaires:</b><br><b>'+p('banque')+'</b><br>Intitulé du compte: <b>'+p('compte_intitule')+
           '</b><br>Numéro de compte: <b>'+p('compte_numero')+'</b></div>' : '')+
       '</div>';

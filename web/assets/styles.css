@@ -332,7 +332,9 @@ body.lecture-seule [data-ecriture]{display:none!important}
 .fact-totaux{margin-left:auto;width:300px;margin-top:6px}
 .fact-totaux div{display:flex;justify-content:space-between;padding:2px 0;font-weight:700}
 .fact-totaux .fort{border-top:1.5px solid #0b1f3a;border-bottom:1.5px solid #0b1f3a;margin-top:4px;padding:5px 0;font-size:15px}
-.fact-signe{margin:40px 60px 110px auto;font-weight:700}
+.fact-signe{margin:40px 60px 110px auto;font-weight:700;text-align:center;width:max-content}
+.fact-sceau{--encre:#2650A0;display:flex;flex-direction:column;align-items:center;margin:14px auto -90px;padding:6px 14px;border:2px solid var(--encre);color:var(--encre);transform:rotate(-4deg);font-size:10px;line-height:1.35}
+.fact-sceau b{font-size:24px;font-weight:800;letter-spacing:.02em}
 .fact-banque{margin-top:auto;margin-left:150px;line-height:1.5}
 @media(max-width:820px){.fact{padding:18px;min-height:0}.fact-tete{flex-direction:column}.fact-coord{text-align:left}.fact-banque{margin-left:0}}
 @media print{

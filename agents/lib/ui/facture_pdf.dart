@@ -1,7 +1,8 @@
 // PDF d'une facture, sur le modèle papier d'Elikya Group :
 // en-tête (logo + activité, coordonnées légales à droite), FACTURE, client / numéro, appel d'offre / date,
 // tableau QUANTITÉ · DESCRIPTION · UNITÉ · PRIX UNITAIRE · MONTANT, sous-total, TVA 16 %, total général,
-// « LA DIRECTION » avec la place du cachet et de la signature, détails bancaires.
+// « LA DIRECTION » avec le SCEAU (cadre bleu « ELIKYA » + adresse, RCCM, ID.NAT, NIE — lignes lues dans
+// la table parametres, jamais dans le code : dépôt public) et la place de la signature, détails bancaires.
 // Le fichier est enregistré sur le Bureau, dossier « Elikya factures » : « EG001-12-2026 - 10-12-2026.pdf »
 // (numéro + date de la facture, pour la traçabilité), puis ouvert.
 import 'dart:io';
@@ -17,6 +18,7 @@ import '../data/local_db.dart';
 const _marine = PdfColor.fromInt(0xFF0B1F3A);
 const _orange = PdfColor.fromInt(0xFFF2882A);
 const _gris = PdfColor.fromInt(0xFF5B6B82);
+const _encre = PdfColor.fromInt(0xFF2650A0); // encre bleue du sceau
 const _ligne = PdfColor.fromInt(0xFF0B1F3A);
 
 /// Construit le PDF (octets) d'une facture enregistrée (ligne de la table factures)
@@ -36,6 +38,13 @@ Future<List<int>> pdfFacture(JsonRow f, Map<String, String> p) async {
   final date = DateTime.tryParse('${f['cree_le']}')?.toLocal() ?? DateTime.now();
   final activite = activitesFacture[f['source_type']] ?? '';
   String v(String k, [String d = '']) => (p[k] ?? '').trim().isEmpty ? d : p[k]!.trim();
+  // lignes du sceau (vide = coordonnées pas encore saisies dans « Mise en route » → pas de sceau)
+  final sceau = [
+    if (v('adresse').isNotEmpty) v('adresse').toUpperCase(),
+    if (v('rccm').isNotEmpty) 'RCCM: ${v('rccm')}',
+    if (v('id_nat').isNotEmpty) 'ID.NAT: ${v('id_nat')}',
+    if (v('nie').isNotEmpty) 'NIE: ${v('nie')}' else if (v('nif').isNotEmpty) 'NIF: ${v('nif')}',
+  ];
 
   pw.TextStyle t(double size, {pw.Font? font, PdfColor color = _marine}) =>
       pw.TextStyle(font: font ?? regular, fontSize: size, color: color);
@@ -229,7 +238,32 @@ Future<List<int>> pdfFacture(JsonRow f, Map<String, String> p) async {
               child: pw.Column(
                 children: [
                   pw.Text('LA DIRECTION', style: t(10.5, font: bold)),
-                  pw.SizedBox(height: 70), // place du cachet et de la signature
+                  if (sceau.isEmpty) pw.SizedBox(height: 70), // place du cachet et de la signature
+                  if (sceau.isNotEmpty) ...[
+                    pw.SizedBox(height: 14),
+                    // sceau d'Elikya : cadre bleu, légèrement penché comme un vrai coup de tampon
+                    pw.Transform.rotate(
+                      angle: -0.07,
+                      child: pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: pw.BoxDecoration(border: pw.Border.all(color: _encre, width: 1.6)),
+                        child: pw.Column(
+                          children: [
+                            pw.Text(
+                              'ELIKYA',
+                              style: t(20, font: xbold, color: _encre),
+                            ),
+                            for (final s in sceau)
+                              pw.Text(
+                                s,
+                                style: t(7.5, font: bold, color: _encre),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    pw.SizedBox(height: 16),
+                  ],
                 ],
               ),
             ),
